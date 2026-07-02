@@ -121,9 +121,11 @@ dal bench manifest --adapter infiagent \
 Clone upstream separately:
 
 ```bash
-git clone https://github.com/ucbepic/DataAgentBench.git third_party/DataAgentBench
-dal bench list --adapter dab --root third_party/DataAgentBench --subset bookreview
+GIT_LFS_SKIP_SMUDGE=1 git clone --depth 1 https://github.com/ucbepic/DataAgentBench.git third_party/DataAgentBench
+dal bench list --adapter dab --root third_party/DataAgentBench --subset deps_dev_v1
 ```
+
+If full dataset files are needed, install `git-lfs` and run `git lfs pull` inside the clone. Adapter smoke has been verified against the `deps_dev_v1` SQLite/DuckDB subset: listing works, `validate.py` is loaded, and `submission.json` is produced. A stub agent is expected to fail correctness.
 
 Default subset excludes MongoDB/PostgreSQL-only datasets until connectors ship.
 

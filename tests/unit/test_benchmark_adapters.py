@@ -5,6 +5,7 @@ import pytest
 
 from data_agent_lab.benchmarks.adapters.golden import GoldenBenchmarkAdapter
 from data_agent_lab.benchmarks.adapters.infiagent_dabench import InfiAgentDABenchAdapter
+from data_agent_lab.benchmarks.adapters.data_agent_bench import DataAgentBenchAdapter
 from data_agent_lab.benchmarks.manifest import generate_infiagent_manifest, write_manifest
 from data_agent_lab.benchmarks.registry import get_adapter, list_adapters
 from data_agent_lab.benchmarks.runner import BenchmarkRunner, build_report
@@ -133,6 +134,27 @@ def test_dab_adapter_requires_root():
     adapter = get_adapter("dab")
     with pytest.raises(ValueError, match="requires --root"):
         adapter.list_tasks()
+
+
+def test_dab_adapter_lists_sqlite_duckdb_subset_fixture(tmp_path):
+    dataset = tmp_path / "query_deps_dev_v1"
+    query_dir = dataset / "query1"
+    data_dir = dataset / "query_dataset"
+    query_dir.mkdir(parents=True)
+    data_dir.mkdir()
+    (dataset / "db_description.txt").write_text("demo db", encoding="utf-8")
+    (data_dir / "demo.db").write_text("", encoding="utf-8")
+    (query_dir / "query.json").write_text(json.dumps("What is demo?"), encoding="utf-8")
+    (query_dir / "validate.py").write_text("def validate(answer):\n    return answer == 'ok', 'checked'\n", encoding="utf-8")
+
+    adapter = DataAgentBenchAdapter(root=tmp_path, datasets=frozenset({"deps_dev_v1"}))
+    tasks = adapter.list_tasks(subset="deps_dev_v1")
+
+    assert len(tasks) == 1
+    assert tasks[0].task_id == "deps_dev_v1/q1"
+    assert tasks[0].question == "What is demo?"
+    assert tasks[0].metadata["dataset"] == "deps_dev_v1"
+    assert adapter.evaluate(tasks[0], "ok") == (True, "checked")
 
 
 def test_build_report_aggregates_trials():
