@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.4
+Version: 0.5
 Date: 2026-07-02
-Status: Core/S4/S5 implemented; optional LLM planner integrated; LangGraph orchestration remains next-stage work.
+Status: Core/S4/S5 implemented; optional LLM planner and LangGraph orchestration integrated.
 
 ## Changelog
+
+### 0.5 (2026-07-02)
+
+- Added optional LangGraph orchestration around the existing analysis pipeline.
+- Split the pipeline into reusable nodes: initialize, profile, plan/execute, finalize/report.
+- Added `--orchestrator sync|auto|graph` to `dal analyze`.
+- Each run now includes `orchestration/trace.json` in the artifact manifest.
 
 ### 0.4 (2026-07-02)
 

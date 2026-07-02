@@ -82,6 +82,7 @@ class RunContext:
             ("sql", "code/queries.sql"),
             ("result_csv", "outputs/result.csv"),
             ("validation_log", "validation/validation_log.json"),
+            ("orchestration_trace", "orchestration/trace.json"),
             ("report_md", "report/report.md"),
             ("report_html", "report/report.html"),
             ("evaluator_py", "evaluator/test_task.py"),

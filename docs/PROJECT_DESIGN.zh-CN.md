@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.4
+版本：0.5
 日期：2026-07-02
-状态：Core/S4/S5 已实现；可选 LLM Planner 已接入，LangGraph 编排仍为下一阶段。
+状态：Core/S4/S5 已实现；可选 LLM Planner 与 LangGraph 编排均已接入。
 
 ## 版本变更
+
+### 0.5（2026-07-02）
+
+- 新增可选 LangGraph 编排层，复用现有分析 pipeline。
+- 将 pipeline 拆为 initialize、profile、plan/execute、finalize/report 节点。
+- `dal analyze` 新增 `--orchestrator sync|auto|graph`。
+- 每次 run 的 artifact manifest 现在包含 `orchestration/trace.json`。
 
 ### 0.4（2026-07-02）
 

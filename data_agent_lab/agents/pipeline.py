@@ -4,15 +4,16 @@ from __future__ import annotations
 
 import json
 import time
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 from pathlib import Path
-from typing import Any
+from typing import Any, Literal
 
 import duckdb
 
 from data_agent_lab.agents.analyst import build_sql
 from data_agent_lab.agents.llm_client import LLMClient
 from data_agent_lab.agents.llm_planner import PlannerMode, plan_analysis
+from data_agent_lab.catalog.schema import DataProfile
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
 from data_agent_lab.reporting.markdown import render_report
@@ -23,10 +24,11 @@ from data_agent_lab.validation.claim_checks import claim_validation, workflow_re
 from data_agent_lab.validation.data_checks import validate_dataset, validate_join_loss, validate_plan_to_code, validate_query_result
 from data_agent_lab.validation.evaluator_writer import write_evaluator
 from data_agent_lab.validation.plan_semantics import verify_plan_semantics
-from data_agent_lab.validation.types import Severity, checks_to_log, worst_severity
+from data_agent_lab.validation.types import Severity, ValidationCheck, checks_to_log, worst_severity
 
 
 MAX_REVISIONS = 3
+OrchestratorMode = Literal["sync", "graph", "auto"]
 
 
 @dataclass
@@ -58,6 +60,257 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
     return str(row)
 
 
+@dataclass
+class PipelineState:
+    question: str
+    data_path: Path
+    runs_dir: Path | None = None
+    planner_mode: PlannerMode = "heuristic"
+    llm_client: LLMClient | None = None
+    orchestration: str = "sync"
+    ctx: RunContext | None = None
+    conn: duckdb.DuckDBPyConnection | None = None
+    data_profile: DataProfile | None = None
+    all_checks: list[ValidationCheck] = field(default_factory=list)
+    plan: dict[str, Any] = field(default_factory=dict)
+    sql: str = ""
+    result_preview: list[dict] = field(default_factory=list)
+    exec_error: str | None = None
+    planning_error: str | None = None
+    started: float = 0.0
+    answer: str = ""
+    status: str = ""
+    validation_log: dict[str, Any] = field(default_factory=dict)
+    trace: list[dict[str, Any]] = field(default_factory=list)
+
+
+def _record_node(state: PipelineState, node: str, **details: Any) -> None:
+    event = {"node": node, "status": "completed", "details": details}
+    state.trace.append(event)
+    if state.ctx:
+        state.ctx.append_ledger(
+            {
+                "event": "orchestration_node",
+                "node": node,
+                "orchestrator": state.orchestration,
+                **details,
+            }
+        )
+
+
+def initialize_run_state(state: PipelineState) -> PipelineState:
+    state.started = time.perf_counter()
+    ctx = RunContext.create(state.runs_dir)
+    ctx.metadata["orchestrator"] = state.orchestration
+    ctx.write_text("input/question.txt", state.question)
+    ctx.write_json(
+        "input/data_manifest.json",
+        {
+            "data_path": str(state.data_path.resolve()),
+            "planner_mode": state.planner_mode,
+            "orchestrator": state.orchestration,
+        },
+    )
+    ctx.append_ledger(
+        {
+            "event": "run_start",
+            "question": state.question,
+            "orchestrator": state.orchestration,
+        }
+    )
+    state.ctx = ctx
+    _record_node(state, "initialize", run_id=ctx.run_id)
+    return state
+
+
+def profile_run_state(state: PipelineState) -> PipelineState:
+    if state.ctx is None:
+        raise RuntimeError("Run context is not initialized")
+
+    conn, catalog = ingest(state.data_path)
+    data_profile = profile(conn, catalog)
+    state.ctx.write_json("catalog/catalog.json", catalog.to_dict())
+    state.ctx.write_json("catalog/profile.json", data_profile.to_dict())
+    state.ctx.append_ledger({"event": "profiled", "fingerprint": catalog.fingerprint})
+
+    state.conn = conn
+    state.data_profile = data_profile
+    state.all_checks = list(validate_dataset(data_profile))
+    _record_node(
+        state,
+        "profile",
+        fingerprint=catalog.fingerprint,
+        table_count=len(data_profile.tables),
+    )
+    return state
+
+
+def plan_and_execute_state(state: PipelineState) -> PipelineState:
+    if state.ctx is None or state.conn is None or state.data_profile is None:
+        raise RuntimeError("Run state must be profiled before planning")
+
+    ctx = state.ctx
+    conn = state.conn
+    data_profile = state.data_profile
+    revision = 0
+
+    while revision <= MAX_REVISIONS:
+        planning = plan_analysis(
+            state.question,
+            data_profile,
+            mode=state.planner_mode,
+            llm_client=state.llm_client,
+        )
+        state.plan = planning.plan
+        state.plan["planner_source"] = planning.source
+        if revision > 0 and state.plan.get("aggregation_grain") == "nested_average":
+            state.plan["aggregation_grain"] = "global"
+
+        ctx.write_json(f"plan/plan.v{revision + 1}.json", state.plan)
+        ctx.write_json(f"plan/planner_checks.v{revision + 1}.json", checks_to_log(planning.checks))
+        state.all_checks.extend(planning.checks)
+        if worst_severity(planning.checks) in {Severity.ERROR, Severity.CRITICAL}:
+            state.planning_error = "Planner output failed validation"
+            revision += 1
+            ctx.revision_count = revision
+            continue
+
+        pse_checks = verify_plan_semantics(state.plan)
+        ctx.write_json("plan/plan_semantics.json", checks_to_log(pse_checks))
+        state.all_checks.extend(pse_checks)
+
+        if worst_severity(pse_checks) in {Severity.ERROR, Severity.CRITICAL}:
+            state.planning_error = "Plan semantics failed validation"
+            revision += 1
+            ctx.revision_count = revision
+            continue
+
+        state.planning_error = None
+
+        if state.plan.get("task_type") == "regression":
+            cfg = state.plan.get("regression", {})
+            state.sql = f"-- statsmodels OLS regression on {state.plan['tables'][0]}"
+            ctx.write_text("code/queries.sql", state.sql + "\n")
+            reg_result = run_linear_regression(
+                conn,
+                table=state.plan["tables"][0],
+                target=cfg.get("target"),
+                features=cfg.get("features", []),
+                output_csv=ctx.path("outputs/result.csv"),
+            )
+            if reg_result.error:
+                state.exec_error = reg_result.error
+                revision += 1
+                ctx.revision_count = revision
+                continue
+            state.result_preview = reg_result.preview
+            break
+
+        state.sql = build_sql(state.plan)
+        ctx.write_text("code/queries.sql", state.sql + "\n")
+        state.all_checks.extend(validate_plan_to_code(state.plan, state.sql))
+        state.all_checks.extend(validate_join_loss(conn, state.plan))
+        state.all_checks.extend(workflow_reexecution_check(state.plan, state.sql))
+
+        sql_result = execute_sql(conn, state.sql, ctx.path("outputs/result.csv"))
+        if sql_result.error:
+            state.exec_error = sql_result.error
+            state.all_checks.extend(validate_query_result(state.plan, sql_result))
+            revision += 1
+            ctx.revision_count = revision
+            continue
+
+        state.all_checks.extend(validate_query_result(state.plan, sql_result))
+        state.result_preview = sql_result.preview
+        if worst_severity(state.all_checks) in {Severity.ERROR, Severity.CRITICAL}:
+            revision += 1
+            ctx.revision_count = revision
+            continue
+        break
+
+    _record_node(
+        state,
+        "plan_execute",
+        revision_count=ctx.revision_count,
+        task_type=state.plan.get("task_type"),
+        planner_source=state.plan.get("planner_source"),
+    )
+    return state
+
+
+def finalize_run_state(state: PipelineState) -> PipelineState:
+    if state.ctx is None:
+        raise RuntimeError("Run context is not initialized")
+
+    ctx = state.ctx
+    ctx.write_json("plan/plan.final.json", state.plan)
+    state.answer = _format_answer(state.plan, state.result_preview)
+    evidence = {"result_preview": state.result_preview, "sql": state.sql}
+    state.all_checks.extend(claim_validation(state.answer, evidence))
+
+    state.validation_log = checks_to_log(state.all_checks)
+    ctx.write_json("validation/validation_log.json", state.validation_log)
+    caveats = [c.message for c in state.all_checks if not c.passed and c.severity == Severity.WARNING]
+    report = render_report(
+        question=state.question,
+        plan=state.plan,
+        sql=state.sql,
+        answer=state.answer,
+        validation_log=state.validation_log,
+        preview=state.result_preview,
+        caveats=caveats,
+    )
+    ctx.write_text("report/report.md", report)
+    from data_agent_lab.reporting.html import render_html_report
+
+    ctx.write_text("report/report.html", render_html_report(report))
+    write_evaluator(ctx.root, state.plan, state.validation_log.get("checks", []))
+
+    blocked = worst_severity(state.all_checks) in {Severity.CRITICAL}
+    errored = worst_severity(state.all_checks) == Severity.ERROR
+    state.status = "failed" if blocked or errored or state.exec_error or state.planning_error else "completed"
+    if blocked:
+        state.answer = f"[BLOCKED: critical validation failure] {state.answer}"
+    elif errored or state.planning_error:
+        state.answer = f"[FAILED: validation error] {state.answer}"
+
+    _record_node(state, "finalize_report", status=state.status)
+    ctx.write_json(
+        "orchestration/trace.json",
+        {"orchestrator": state.orchestration, "nodes": state.trace},
+    )
+    ctx.append_ledger({"event": "completed", "status": state.status, "answer": state.answer})
+    ctx.finalize_meta(
+        runtime_ms=int((time.perf_counter() - state.started) * 1000),
+        agent="heuristic-v1",
+        exec_error=state.exec_error or state.planning_error,
+    )
+    ctx.append_ledger({"event": "artifact_manifest_written", "path": str(ctx.path("artifact_manifest.json"))})
+    ctx.write_artifact_manifest()
+    return state
+
+
+def close_run_state(state: PipelineState) -> PipelineState:
+    if state.conn is not None:
+        state.conn.close()
+        state.conn = None
+    return state
+
+
+def result_from_state(state: PipelineState) -> AnalyzeResult:
+    if state.ctx is None:
+        raise RuntimeError("Run context is not initialized")
+    return AnalyzeResult(
+        run_id=state.ctx.run_id,
+        run_root=state.ctx.root,
+        answer=state.answer,
+        status=state.status,
+        validation_passed=state.validation_log.get("passed", False),
+        plan=state.plan,
+        sql=state.sql,
+    )
+
+
 class AnalyzePipeline:
     def run(
         self,
@@ -68,153 +321,20 @@ class AnalyzePipeline:
         planner_mode: PlannerMode = "heuristic",
         llm_client: LLMClient | None = None,
     ) -> AnalyzeResult:
-        ctx = RunContext.create(runs_dir)
-        ctx.write_text("input/question.txt", question)
-        ctx.write_json(
-            "input/data_manifest.json",
-            {"data_path": str(data_path.resolve()), "planner_mode": planner_mode},
-        )
-        ctx.append_ledger({"event": "run_start", "question": question})
-
-        conn, catalog = ingest(data_path)
-        data_profile = profile(conn, catalog)
-        ctx.write_json("catalog/catalog.json", catalog.to_dict())
-        ctx.write_json("catalog/profile.json", data_profile.to_dict())
-        ctx.append_ledger({"event": "profiled", "fingerprint": catalog.fingerprint})
-
-        all_checks: list = list(validate_dataset(data_profile))
-        revision = 0
-        plan: dict[str, Any] = {}
-        sql = ""
-        result_preview: list[dict] = []
-        exec_error: str | None = None
-        planning_error: str | None = None
-        started = time.perf_counter()
-
-        while revision <= MAX_REVISIONS:
-            planning = plan_analysis(
-                question,
-                data_profile,
-                mode=planner_mode,
-                llm_client=llm_client,
-            )
-            plan = planning.plan
-            plan["planner_source"] = planning.source
-            if revision > 0 and plan.get("aggregation_grain") == "nested_average":
-                plan["aggregation_grain"] = "global"
-
-            ctx.write_json(f"plan/plan.v{revision + 1}.json", plan)
-            ctx.write_json(f"plan/planner_checks.v{revision + 1}.json", checks_to_log(planning.checks))
-            all_checks.extend(planning.checks)
-            if worst_severity(planning.checks) in {Severity.ERROR, Severity.CRITICAL}:
-                planning_error = "Planner output failed validation"
-                revision += 1
-                ctx.revision_count = revision
-                continue
-
-            pse_checks = verify_plan_semantics(plan)
-            ctx.write_json("plan/plan_semantics.json", checks_to_log(pse_checks))
-            all_checks.extend(pse_checks)
-
-            if worst_severity(pse_checks) in {Severity.ERROR, Severity.CRITICAL}:
-                planning_error = "Plan semantics failed validation"
-                revision += 1
-                ctx.revision_count = revision
-                continue
-
-            planning_error = None
-
-            if plan.get("task_type") == "regression":
-                cfg = plan.get("regression", {})
-                sql = f"-- statsmodels OLS regression on {plan['tables'][0]}"
-                ctx.write_text("code/queries.sql", sql + "\n")
-                reg_result = run_linear_regression(
-                    conn,
-                    table=plan["tables"][0],
-                    target=cfg.get("target"),
-                    features=cfg.get("features", []),
-                    output_csv=ctx.path("outputs/result.csv"),
-                )
-                if reg_result.error:
-                    exec_error = reg_result.error
-                    revision += 1
-                    ctx.revision_count = revision
-                    continue
-                result_preview = reg_result.preview
-                break
-
-            sql = build_sql(plan)
-            ctx.write_text("code/queries.sql", sql + "\n")
-            all_checks.extend(validate_plan_to_code(plan, sql))
-            all_checks.extend(validate_join_loss(conn, plan))
-            all_checks.extend(workflow_reexecution_check(plan, sql))
-
-            sql_result = execute_sql(conn, sql, ctx.path("outputs/result.csv"))
-            if sql_result.error:
-                exec_error = sql_result.error
-                all_checks.extend(validate_query_result(plan, sql_result))
-                revision += 1
-                ctx.revision_count = revision
-                continue
-
-            all_checks.extend(validate_query_result(plan, sql_result))
-            result_preview = sql_result.preview
-            if worst_severity(all_checks) in {Severity.ERROR, Severity.CRITICAL}:
-                revision += 1
-                ctx.revision_count = revision
-                continue
-            break
-
-        ctx.write_json("plan/plan.final.json", plan)
-        answer = _format_answer(plan, result_preview)
-        evidence = {"result_preview": result_preview, "sql": sql}
-        all_checks.extend(claim_validation(answer, evidence))
-
-        validation_log = checks_to_log(all_checks)
-        ctx.write_json("validation/validation_log.json", validation_log)
-        caveats = [c.message for c in all_checks if not c.passed and c.severity == Severity.WARNING]
-        report = render_report(
+        state = PipelineState(
             question=question,
-            plan=plan,
-            sql=sql,
-            answer=answer,
-            validation_log=validation_log,
-            preview=result_preview,
-            caveats=caveats,
+            data_path=data_path,
+            runs_dir=runs_dir,
+            planner_mode=planner_mode,
+            llm_client=llm_client,
+            orchestration="sync",
         )
-        ctx.write_text("report/report.md", report)
-        from data_agent_lab.reporting.html import render_html_report
-
-        ctx.write_text("report/report.html", render_html_report(report))
-        write_evaluator(ctx.root, plan, validation_log.get("checks", []))
-
-        blocked = worst_severity(all_checks) in {Severity.CRITICAL}
-        errored = worst_severity(all_checks) == Severity.ERROR
-        status = "failed" if blocked or errored or exec_error or planning_error else "completed"
-        if blocked:
-            answer = f"[BLOCKED: critical validation failure] {answer}"
-        elif errored or planning_error:
-            answer = f"[FAILED: validation error] {answer}"
-
-        ctx.append_ledger({"event": "completed", "status": status, "answer": answer})
-        ctx.finalize_meta(
-            runtime_ms=int((time.perf_counter() - started) * 1000),
-            agent="heuristic-v1",
-            exec_error=exec_error or planning_error,
-        )
-        ctx.append_ledger({"event": "artifact_manifest_written", "path": str(ctx.path("artifact_manifest.json"))})
-        ctx.write_artifact_manifest()
-
-        conn.close()
-        return AnalyzeResult(
-            run_id=ctx.run_id,
-            run_root=ctx.root,
-            answer=answer,
-            status=status,
-            validation_passed=validation_log.get("passed", False),
-            plan=plan,
-            sql=sql,
-        )
+        try:
+            for node in (initialize_run_state, profile_run_state, plan_and_execute_state, finalize_run_state):
+                state = node(state)
+            return result_from_state(state)
+        finally:
+            close_run_state(state)
 
 
 def analyze(
@@ -224,11 +344,28 @@ def analyze(
     *,
     planner_mode: PlannerMode = "heuristic",
     llm_client: LLMClient | None = None,
+    orchestrator: OrchestratorMode = "sync",
 ) -> AnalyzeResult:
     if isinstance(data_sources, list):
         data_path = Path(data_sources[0])
     else:
         data_path = Path(data_sources)
+
+    if orchestrator in {"graph", "auto"}:
+        try:
+            from data_agent_lab.agents.graph_pipeline import GraphAnalyzePipeline
+
+            return GraphAnalyzePipeline().run(
+                question,
+                data_path,
+                runs_dir=runs_dir,
+                planner_mode=planner_mode,
+                llm_client=llm_client,
+            )
+        except RuntimeError:
+            if orchestrator == "graph":
+                raise
+
     return AnalyzePipeline().run(
         question,
         data_path,

@@ -35,6 +35,7 @@ Data-Agent-Lab is not a chatbot that happens to run SQL. It is a **verification-
 | 异常检测、基础回归、文本字段年份抽取 | Anomaly detection, basic regression, text-field year extraction |
 | Join-loss / broken-join / dirty join normalization | Join-loss, broken-join blocking, dirty join normalization |
 | 可选 LLM Planner，默认离线启发式回退 | Optional LLM planner with offline heuristic fallback |
+| 可选 LangGraph 编排，输出 orchestration trace | Optional LangGraph orchestration with trace artifacts |
 | DuckDB 只读 SQL + artifact manifest | Read-only DuckDB SQL + artifact manifest |
 | Benchmark 适配器：golden / InfiAgent / DataAgentBench | Benchmark adapters: golden, InfiAgent, DAB |
 | CLI + 可选 Streamlit 工作台 | CLI + optional Streamlit workbench |
@@ -50,6 +51,9 @@ pip install -e ".[dev]"
 
 # 可选 UI | Optional UI
 pip install -e ".[ui]"
+
+# 可选 LangGraph 编排 | Optional LangGraph orchestration
+pip install -e ".[graph]"
 ```
 
 ---
@@ -66,6 +70,9 @@ dal analyze --question "What was Electronics revenue in 2024-02?" --data example
 # 可选 LLM Planner：默认仍是 heuristic；auto 无配置会回退 | Optional LLM planner
 pip install -e ".[llm]"
 OPENAI_API_KEY=... dal analyze --planner auto -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
+
+# 可选 LangGraph 编排，会写入 orchestration/trace.json | Optional graph mode
+dal analyze --orchestrator graph -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
 
 # Golden benchmark（真实 Agent）| Golden benchmark (real agent)
 dal bench run --adapter golden --agent analyze --tag core
@@ -106,9 +113,9 @@ docs/               # 设计文档 | design docs
 
 ## 状态 | Status
 
-Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。LLM Planner 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE 和执行后验证。
+Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。LLM Planner 与 LangGraph orchestration 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE 和执行后验证；graph 模式会导出 orchestration trace。
 
-Stretch remaining：LangGraph 编排、完整 DAB 多库支持、更多统计诊断。
+Stretch remaining：完整 DAB 多库支持、更多统计诊断、checkpoint/human-in-the-loop。
 
 ---
 

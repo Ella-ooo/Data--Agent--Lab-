@@ -47,6 +47,12 @@ def _build_parser() -> argparse.ArgumentParser:
         default="heuristic",
         help="Planner mode. 'heuristic' is offline/default; 'auto' falls back; 'llm' requires OpenAI config.",
     )
+    analyze_cmd.add_argument(
+        "--orchestrator",
+        choices=["sync", "auto", "graph"],
+        default="sync",
+        help="Execution orchestrator. 'graph' requires the optional LangGraph extra.",
+    )
 
     bench = sub.add_parser("bench", help="Benchmark adapters")
     bench_sub = bench.add_subparsers(dest="bench_command", required=True)
@@ -132,6 +138,7 @@ def main(argv: list[str] | None = None) -> int:
             runs_dir=args.runs_dir,
             planner_mode=args.planner,
             llm_client=llm_client,
+            orchestrator=args.orchestrator,
         )
         print(f"Run: {result.run_id}")
         print(f"Status: {result.status}")
