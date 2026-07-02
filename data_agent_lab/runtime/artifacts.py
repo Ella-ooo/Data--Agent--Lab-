@@ -70,3 +70,36 @@ class RunContext:
             **extra,
         }
         self.write_json("meta.json", payload)
+
+    def write_artifact_manifest(self) -> Path:
+        artifacts = [
+            ("question", "input/question.txt"),
+            ("data_manifest", "input/data_manifest.json"),
+            ("catalog", "catalog/catalog.json"),
+            ("profile", "catalog/profile.json"),
+            ("final_plan", "plan/plan.final.json"),
+            ("plan_semantics", "plan/plan_semantics.json"),
+            ("sql", "code/queries.sql"),
+            ("result_csv", "outputs/result.csv"),
+            ("validation_log", "validation/validation_log.json"),
+            ("report_md", "report/report.md"),
+            ("report_html", "report/report.html"),
+            ("evaluator_py", "evaluator/test_task.py"),
+            ("evaluator_json", "evaluator/evaluator.json"),
+            ("ledger", "ledger.json"),
+            ("meta", "meta.json"),
+        ]
+        payload = {
+            "run_id": self.run_id,
+            "root": str(self.root),
+            "artifacts": [
+                {
+                    "name": name,
+                    "path": rel_path,
+                    "exists": self.path(rel_path).exists(),
+                    "bytes": self.path(rel_path).stat().st_size if self.path(rel_path).exists() else 0,
+                }
+                for name, rel_path in artifacts
+            ],
+        }
+        return self.write_json("artifact_manifest.json", payload)

@@ -154,3 +154,8 @@ def test_run_artifacts_created():
     assert (root / "code/queries.sql").exists()
     assert (root / "report/report.md").exists()
     assert (root / "evaluator/test_task.py").exists()
+    manifest = json.loads((root / "artifact_manifest.json").read_text(encoding="utf-8"))
+    artifacts = {item["name"]: item for item in manifest["artifacts"]}
+    assert artifacts["report_md"]["exists"] is True
+    assert artifacts["validation_log"]["exists"] is True
+    assert artifacts["result_csv"]["exists"] is True

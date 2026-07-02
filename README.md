@@ -34,7 +34,7 @@ Data-Agent-Lab is not a chatbot that happens to run SQL. It is a **verification-
 | 计划语义引擎 PSE（拦截错误聚合粒度等） | Plan Semantics Engine (PSE) — blocks bad aggregation grain |
 | 异常检测、基础回归、文本字段年份抽取 | Anomaly detection, basic regression, text-field year extraction |
 | Join-loss / broken-join / dirty join normalization | Join-loss, broken-join blocking, dirty join normalization |
-| DuckDB 只读 SQL + 完整 run artifacts | Read-only DuckDB SQL + full run artifacts |
+| DuckDB 只读 SQL + artifact manifest | Read-only DuckDB SQL + artifact manifest |
 | Benchmark 适配器：golden / InfiAgent / DataAgentBench | Benchmark adapters: golden, InfiAgent, DAB |
 | CLI + 可选 Streamlit 工作台 | CLI + optional Streamlit workbench |
 

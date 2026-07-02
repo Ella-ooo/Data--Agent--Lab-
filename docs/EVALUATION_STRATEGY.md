@@ -173,7 +173,7 @@ def analyze_agent(task: BenchmarkTask) -> str:
     return run.final_answer
 ```
 
-Benchmark runs must still write full artifact packages under `runs/{run_id}/` for reproducibility; the adapter only consumes the final answer string for pass/fail.
+Benchmark runs must still write full artifact packages under `runs/{run_id}/` for reproducibility, including `artifact_manifest.json`; the adapter only consumes the final answer string for pass/fail.
 
 ## 7. Metrics Reported
 

@@ -172,6 +172,8 @@ class AnalyzePipeline:
             agent="heuristic-v1",
             exec_error=exec_error,
         )
+        ctx.append_ledger({"event": "artifact_manifest_written", "path": str(ctx.path("artifact_manifest.json"))})
+        ctx.write_artifact_manifest()
 
         conn.close()
         return AnalyzeResult(

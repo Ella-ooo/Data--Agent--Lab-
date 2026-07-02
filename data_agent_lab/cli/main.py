@@ -112,6 +112,9 @@ def main(argv: list[str] | None = None) -> int:
         print(f"Status: {result.status}")
         print(f"Answer: {result.answer}")
         print(f"Artifacts: {result.run_root}")
+        manifest = result.run_root / "artifact_manifest.json"
+        if manifest.exists():
+            print(f"Artifact manifest: {manifest}")
         return 0 if result.status == "completed" else 2
 
     if args.command == "bench" and args.bench_command == "adapters":

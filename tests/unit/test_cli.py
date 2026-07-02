@@ -3,6 +3,24 @@ import json
 from data_agent_lab.cli.main import main
 
 
+def test_analyze_cli_prints_artifact_manifest(tmp_path, capsys):
+    code = main(
+        [
+            "analyze",
+            "--question",
+            "What was Electronics revenue in 2024-02?",
+            "--data",
+            "tests/golden/csv_revenue_agg/data",
+            "--runs-dir",
+            str(tmp_path),
+        ]
+    )
+
+    out = capsys.readouterr().out
+    assert code == 0
+    assert "Artifact manifest:" in out
+
+
 def test_bench_manifest_cli_writes_infiagent_manifest(tmp_path):
     csv_path = tmp_path / "data" / "sample.csv"
     csv_path.parent.mkdir(parents=True)

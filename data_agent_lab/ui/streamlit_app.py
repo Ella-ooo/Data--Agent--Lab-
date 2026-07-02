@@ -69,6 +69,7 @@ def render_artifacts(result: AnalyzeResult) -> None:
     report_path = result.run_root / "report" / "report.md"
     sql_path = result.run_root / "code" / "queries.sql"
     result_csv = result.run_root / "outputs" / "result.csv"
+    artifact_manifest_path = result.run_root / "artifact_manifest.json"
 
     validation_log = load_json(validation_path)
     if validation_log:
@@ -97,6 +98,10 @@ def render_artifacts(result: AnalyzeResult) -> None:
 
     st.subheader("Artifacts")
     st.code(str(result.run_root))
+    manifest = load_json(artifact_manifest_path)
+    if manifest:
+        with st.expander("Artifact manifest"):
+            st.json(manifest)
 
 
 def main() -> None:
