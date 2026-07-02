@@ -29,6 +29,7 @@ from data_agent_lab.validation.types import Severity, ValidationCheck, checks_to
 
 MAX_REVISIONS = 3
 OrchestratorMode = Literal["sync", "graph", "auto"]
+GateDecision = Literal["report", "failed", "blocked"]
 
 
 @dataclass
@@ -82,6 +83,7 @@ class PipelineState:
     status: str = ""
     validation_log: dict[str, Any] = field(default_factory=dict)
     trace: list[dict[str, Any]] = field(default_factory=list)
+    gate_decision: GateDecision = "report"
 
 
 def _record_node(state: PipelineState, node: str, **details: Any) -> None:
@@ -238,16 +240,45 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
     return state
 
 
+def validation_gate_state(state: PipelineState) -> PipelineState:
+    worst = worst_severity(state.all_checks)
+    if worst == Severity.CRITICAL:
+        state.gate_decision = "blocked"
+    elif worst == Severity.ERROR or state.exec_error or state.planning_error:
+        state.gate_decision = "failed"
+    else:
+        state.gate_decision = "report"
+
+    _record_node(
+        state,
+        "validation_gate",
+        decision=state.gate_decision,
+        worst_severity=worst.value,
+        exec_error=bool(state.exec_error),
+        planning_error=bool(state.planning_error),
+    )
+    return state
+
+
+def inspect_claim_state(state: PipelineState) -> PipelineState:
+    state.answer = _format_answer(state.plan, state.result_preview)
+    evidence = {"result_preview": state.result_preview, "sql": state.sql}
+    state.all_checks.extend(claim_validation(state.answer, evidence))
+    _record_node(
+        state,
+        "inspect_claim",
+        has_answer=bool(state.answer),
+        preview_rows=len(state.result_preview),
+    )
+    return state
+
+
 def finalize_run_state(state: PipelineState) -> PipelineState:
     if state.ctx is None:
         raise RuntimeError("Run context is not initialized")
 
     ctx = state.ctx
     ctx.write_json("plan/plan.final.json", state.plan)
-    state.answer = _format_answer(state.plan, state.result_preview)
-    evidence = {"result_preview": state.result_preview, "sql": state.sql}
-    state.all_checks.extend(claim_validation(state.answer, evidence))
-
     state.validation_log = checks_to_log(state.all_checks)
     ctx.write_json("validation/validation_log.json", state.validation_log)
     caveats = [c.message for c in state.all_checks if not c.passed and c.severity == Severity.WARNING]
@@ -266,15 +297,16 @@ def finalize_run_state(state: PipelineState) -> PipelineState:
     ctx.write_text("report/report.html", render_html_report(report))
     write_evaluator(ctx.root, state.plan, state.validation_log.get("checks", []))
 
-    blocked = worst_severity(state.all_checks) in {Severity.CRITICAL}
-    errored = worst_severity(state.all_checks) == Severity.ERROR
-    state.status = "failed" if blocked or errored or state.exec_error or state.planning_error else "completed"
-    if blocked:
+    if state.gate_decision == "blocked":
+        state.status = "failed"
         state.answer = f"[BLOCKED: critical validation failure] {state.answer}"
-    elif errored or state.planning_error:
+    elif state.gate_decision == "failed":
+        state.status = "failed"
         state.answer = f"[FAILED: validation error] {state.answer}"
+    else:
+        state.status = "completed"
 
-    _record_node(state, "finalize_report", status=state.status)
+    _record_node(state, "finalize_report", status=state.status, gate_decision=state.gate_decision)
     ctx.write_json(
         "orchestration/trace.json",
         {"orchestrator": state.orchestration, "nodes": state.trace},
@@ -330,7 +362,14 @@ class AnalyzePipeline:
             orchestration="sync",
         )
         try:
-            for node in (initialize_run_state, profile_run_state, plan_and_execute_state, finalize_run_state):
+            for node in (
+                initialize_run_state,
+                profile_run_state,
+                plan_and_execute_state,
+                inspect_claim_state,
+                validation_gate_state,
+                finalize_run_state,
+            ):
                 state = node(state)
             return result_from_state(state)
         finally:

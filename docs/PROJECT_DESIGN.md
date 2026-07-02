@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.5
+Version: 0.6
 Date: 2026-07-02
-Status: Core/S4/S5 implemented; optional LLM planner and LangGraph orchestration integrated.
+Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, and validation-gated agent loop integrated.
 
 ## Changelog
+
+### 0.6 (2026-07-02)
+
+- Added explicit `inspect_claim` and `validation_gate` nodes to the pipeline.
+- LangGraph now uses conditional routing after validation: `report`, `failed`, or `blocked`.
+- The gate evaluates final claim checks before report generation, so critical failures cannot be hidden by final formatting.
+- Orchestration traces now expose gate decisions and worst validation severity.
 
 ### 0.5 (2026-07-02)
 

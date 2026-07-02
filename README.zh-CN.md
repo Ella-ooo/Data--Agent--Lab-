@@ -31,7 +31,7 @@ Data-Agent-Lab 解决的是常见 data agent「答案流畅但不可靠」的问
 
 当前版本也接入了 **可选 LLM Planner**：默认仍使用离线启发式 planner；传入 `--planner auto` 或 `--planner llm` 时，LLM 只负责返回 JSON plan，系统继续用 profile grounding、PSE、SQL 执行验证和 claim check 兜底。
 
-编排层已接入 **可选 LangGraph**：默认仍走同步 pipeline；安装 `.[graph]` 后可用 `--orchestrator graph` 运行，并在每次 run 中写入 `orchestration/trace.json`。
+编排层已接入 **可选 LangGraph**：默认仍走同步 pipeline；安装 `.[graph]` 后可用 `--orchestrator graph` 运行，并在每次 run 中写入 `orchestration/trace.json`。Graph 里已经有 `inspect_claim` 和 `validation_gate` 节点，critical validation 会显式路由到 blocked。
 
 ## 适用场景
 

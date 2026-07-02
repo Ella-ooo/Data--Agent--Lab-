@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.5
+版本：0.6
 日期：2026-07-02
-状态：Core/S4/S5 已实现；可选 LLM Planner 与 LangGraph 编排均已接入。
+状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排与 validation-gated agent loop 均已接入。
 
 ## 版本变更
+
+### 0.6（2026-07-02）
+
+- 新增显式 `inspect_claim` 与 `validation_gate` 节点。
+- LangGraph 在验证后根据 `report`、`failed`、`blocked` 做条件路由。
+- Gate 在 report 生成前覆盖最终 claim checks，避免 critical failure 被最终格式化掩盖。
+- Orchestration trace 现在暴露 gate decision 和最严重验证等级。
 
 ### 0.5（2026-07-02）
 
