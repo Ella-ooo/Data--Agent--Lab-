@@ -8,6 +8,7 @@ import sys
 from pathlib import Path
 
 from data_agent_lab.agents.pipeline import analyze
+from data_agent_lab.agents.llm_client import OpenAIResponsesLLMClient
 from data_agent_lab.benchmarks.analyze_agent import analyze_agent
 from data_agent_lab.benchmarks.manifest import generate_infiagent_manifest, write_manifest
 from data_agent_lab.benchmarks.registry import get_adapter, list_adapters
@@ -15,6 +16,17 @@ from data_agent_lab.benchmarks.runner import BenchmarkRunner, format_report_summ
 from data_agent_lab.benchmarks.stubs import failing_agent, stub_agent
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
+
+
+def _build_llm_client(planner_mode: str):
+    if planner_mode == "heuristic":
+        return None
+    try:
+        return OpenAIResponsesLLMClient()
+    except Exception:
+        if planner_mode == "llm":
+            raise
+        return None
 
 
 def _build_parser() -> argparse.ArgumentParser:
@@ -29,6 +41,12 @@ def _build_parser() -> argparse.ArgumentParser:
     analyze_cmd.add_argument("--question", "-q", required=True)
     analyze_cmd.add_argument("--data", type=Path, required=True)
     analyze_cmd.add_argument("--runs-dir", type=Path)
+    analyze_cmd.add_argument(
+        "--planner",
+        choices=["heuristic", "auto", "llm"],
+        default="heuristic",
+        help="Planner mode. 'heuristic' is offline/default; 'auto' falls back; 'llm' requires OpenAI config.",
+    )
 
     bench = sub.add_parser("bench", help="Benchmark adapters")
     bench_sub = bench.add_subparsers(dest="bench_command", required=True)
@@ -107,7 +125,14 @@ def main(argv: list[str] | None = None) -> int:
         return 0
 
     if args.command == "analyze":
-        result = analyze(args.question, args.data, runs_dir=args.runs_dir)
+        llm_client = _build_llm_client(args.planner)
+        result = analyze(
+            args.question,
+            args.data,
+            runs_dir=args.runs_dir,
+            planner_mode=args.planner,
+            llm_client=llm_client,
+        )
         print(f"Run: {result.run_id}")
         print(f"Status: {result.status}")
         print(f"Answer: {result.answer}")

@@ -68,6 +68,17 @@ def validate_query_result(
 
 
 def validate_plan_to_code(plan: dict[str, Any], sql: str) -> list[ValidationCheck]:
+    if plan.get("task_type") == "data_quality":
+        return [
+            ValidationCheck(
+                "plan_to_code_consistency",
+                Severity.INFO,
+                True,
+                "Data-quality plans are validated through profile-derived result shape",
+                {"tables": list(plan.get("tables", []))},
+            )
+        ]
+
     declared_tables = set(plan.get("tables", []))
     declared_columns = set(plan.get("columns", []))
     issues: list[str] = []

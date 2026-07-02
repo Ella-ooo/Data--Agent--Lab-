@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.3  
-日期：2026-06-14  
-状态：已基于最新论文补充 Plan Semantics Engine；尚未开始实现。
+版本：0.4
+日期：2026-07-02
+状态：Core/S4/S5 已实现；可选 LLM Planner 已接入，LangGraph 编排仍为下一阶段。
 
 ## 版本变更
+
+### 0.4（2026-07-02）
+
+- Core MVP、S4 analytics、S5 Streamlit workbench 已完成。
+- 新增可选 LLM Planner：默认离线 heuristic；`auto` 可在无 LLM 配置时回退；`llm` 强制使用外部 client。
+- LLM 只输出 JSON plan，仍需通过 profile grounding、PSE、执行验证和 claim validation。
+- DataAgentBench SQLite/DuckDB adapter 已可列出本地 `deps_dev_v1` 子集任务。
 
 ### 0.3（2026-06-14）
 

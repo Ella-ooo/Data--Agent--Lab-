@@ -11,7 +11,8 @@ from typing import Any
 import duckdb
 
 from data_agent_lab.agents.analyst import build_sql
-from data_agent_lab.agents.planner import classify_and_plan, enrich_plan_with_extractions
+from data_agent_lab.agents.llm_client import LLMClient
+from data_agent_lab.agents.llm_planner import PlannerMode, plan_analysis
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
 from data_agent_lab.reporting.markdown import render_report
@@ -58,12 +59,20 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
 
 
 class AnalyzePipeline:
-    def run(self, question: str, data_path: Path, runs_dir: Path | None = None) -> AnalyzeResult:
+    def run(
+        self,
+        question: str,
+        data_path: Path,
+        runs_dir: Path | None = None,
+        *,
+        planner_mode: PlannerMode = "heuristic",
+        llm_client: LLMClient | None = None,
+    ) -> AnalyzeResult:
         ctx = RunContext.create(runs_dir)
         ctx.write_text("input/question.txt", question)
         ctx.write_json(
             "input/data_manifest.json",
-            {"data_path": str(data_path.resolve())},
+            {"data_path": str(data_path.resolve()), "planner_mode": planner_mode},
         )
         ctx.append_ledger({"event": "run_start", "question": question})
 
@@ -79,23 +88,41 @@ class AnalyzePipeline:
         sql = ""
         result_preview: list[dict] = []
         exec_error: str | None = None
+        planning_error: str | None = None
         started = time.perf_counter()
 
         while revision <= MAX_REVISIONS:
-            plan = classify_and_plan(question, data_profile)
-            plan = enrich_plan_with_extractions(plan, data_profile)
+            planning = plan_analysis(
+                question,
+                data_profile,
+                mode=planner_mode,
+                llm_client=llm_client,
+            )
+            plan = planning.plan
+            plan["planner_source"] = planning.source
             if revision > 0 and plan.get("aggregation_grain") == "nested_average":
                 plan["aggregation_grain"] = "global"
 
             ctx.write_json(f"plan/plan.v{revision + 1}.json", plan)
+            ctx.write_json(f"plan/planner_checks.v{revision + 1}.json", checks_to_log(planning.checks))
+            all_checks.extend(planning.checks)
+            if worst_severity(planning.checks) in {Severity.ERROR, Severity.CRITICAL}:
+                planning_error = "Planner output failed validation"
+                revision += 1
+                ctx.revision_count = revision
+                continue
+
             pse_checks = verify_plan_semantics(plan)
             ctx.write_json("plan/plan_semantics.json", checks_to_log(pse_checks))
             all_checks.extend(pse_checks)
 
             if worst_severity(pse_checks) in {Severity.ERROR, Severity.CRITICAL}:
+                planning_error = "Plan semantics failed validation"
                 revision += 1
                 ctx.revision_count = revision
                 continue
+
+            planning_error = None
 
             if plan.get("task_type") == "regression":
                 cfg = plan.get("regression", {})
@@ -162,15 +189,18 @@ class AnalyzePipeline:
         write_evaluator(ctx.root, plan, validation_log.get("checks", []))
 
         blocked = worst_severity(all_checks) in {Severity.CRITICAL}
-        status = "failed" if blocked or exec_error else "completed"
+        errored = worst_severity(all_checks) == Severity.ERROR
+        status = "failed" if blocked or errored or exec_error or planning_error else "completed"
         if blocked:
             answer = f"[BLOCKED: critical validation failure] {answer}"
+        elif errored or planning_error:
+            answer = f"[FAILED: validation error] {answer}"
 
         ctx.append_ledger({"event": "completed", "status": status, "answer": answer})
         ctx.finalize_meta(
             runtime_ms=int((time.perf_counter() - started) * 1000),
             agent="heuristic-v1",
-            exec_error=exec_error,
+            exec_error=exec_error or planning_error,
         )
         ctx.append_ledger({"event": "artifact_manifest_written", "path": str(ctx.path("artifact_manifest.json"))})
         ctx.write_artifact_manifest()
@@ -191,9 +221,18 @@ def analyze(
     question: str,
     data_sources: str | Path | list[str | Path],
     runs_dir: Path | None = None,
+    *,
+    planner_mode: PlannerMode = "heuristic",
+    llm_client: LLMClient | None = None,
 ) -> AnalyzeResult:
     if isinstance(data_sources, list):
         data_path = Path(data_sources[0])
     else:
         data_path = Path(data_sources)
-    return AnalyzePipeline().run(question, data_path, runs_dir=runs_dir)
+    return AnalyzePipeline().run(
+        question,
+        data_path,
+        runs_dir=runs_dir,
+        planner_mode=planner_mode,
+        llm_client=llm_client,
+    )

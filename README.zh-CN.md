@@ -29,6 +29,8 @@ Data-Agent-Lab 解决的是常见 data agent「答案流畅但不可靠」的问
 
 同时提供与 agent 开发并行的 **benchmark adapter** 框架，支持内部 golden tasks、InfiAgent-DABench manifest、DataAgentBench SQLite/DuckDB 子集。
 
+当前版本也接入了 **可选 LLM Planner**：默认仍使用离线启发式 planner；传入 `--planner auto` 或 `--planner llm` 时，LLM 只负责返回 JSON plan，系统继续用 profile grounding、PSE、SQL 执行验证和 claim check 兜底。
+
 ## 适用场景
 
 - 本地 CSV / SQLite / DuckDB 的描述性分析与数据质量检查
@@ -43,6 +45,10 @@ pip install -e ".[dev]"
 dal profile examples/csv_revenue/data
 dal analyze -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
 dal bench run --adapter golden --agent analyze --tag core
+
+# 可选：启用 LLM Planner
+pip install -e ".[llm]"
+OPENAI_API_KEY=... dal analyze --planner auto -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
 ```
 
 ## GitHub 仓库设置建议

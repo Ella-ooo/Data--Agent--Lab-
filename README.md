@@ -34,6 +34,7 @@ Data-Agent-Lab is not a chatbot that happens to run SQL. It is a **verification-
 | 计划语义引擎 PSE（拦截错误聚合粒度等） | Plan Semantics Engine (PSE) — blocks bad aggregation grain |
 | 异常检测、基础回归、文本字段年份抽取 | Anomaly detection, basic regression, text-field year extraction |
 | Join-loss / broken-join / dirty join normalization | Join-loss, broken-join blocking, dirty join normalization |
+| 可选 LLM Planner，默认离线启发式回退 | Optional LLM planner with offline heuristic fallback |
 | DuckDB 只读 SQL + artifact manifest | Read-only DuckDB SQL + artifact manifest |
 | Benchmark 适配器：golden / InfiAgent / DataAgentBench | Benchmark adapters: golden, InfiAgent, DAB |
 | CLI + 可选 Streamlit 工作台 | CLI + optional Streamlit workbench |
@@ -61,6 +62,10 @@ dal profile examples/csv_revenue/data
 
 # 运行分析 | Run analysis
 dal analyze --question "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
+
+# 可选 LLM Planner：默认仍是 heuristic；auto 无配置会回退 | Optional LLM planner
+pip install -e ".[llm]"
+OPENAI_API_KEY=... dal analyze --planner auto -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
 
 # Golden benchmark（真实 Agent）| Golden benchmark (real agent)
 dal bench run --adapter golden --agent analyze --tag core
@@ -101,9 +106,9 @@ docs/               # 设计文档 | design docs
 
 ## 状态 | Status
 
-Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。
+Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。LLM Planner 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE 和执行后验证。
 
-Stretch remaining：外部 LLM planner、LangGraph 编排、完整 DAB 多库支持。
+Stretch remaining：LangGraph 编排、完整 DAB 多库支持、更多统计诊断。
 
 ---
 

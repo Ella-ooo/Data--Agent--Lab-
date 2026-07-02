@@ -17,6 +17,7 @@ dependencies = [
 [project.optional-dependencies]
 dev = ["pytest>=8.0"]
 ui = ["streamlit>=1.32"]
+llm = ["openai>=1.0.0"]
 
 [project.scripts]
 dal = "data_agent_lab.cli.main:main"

@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.3  
-Date: 2026-06-14  
-Status: MVP design updated with literature-driven Plan Semantics Engine; implementation not started.
+Version: 0.4
+Date: 2026-07-02
+Status: Core/S4/S5 implemented; optional LLM planner integrated; LangGraph orchestration remains next-stage work.
 
 ## Changelog
+
+### 0.4 (2026-07-02)
+
+- Implemented Core MVP, S4 analytics, and S5 Streamlit workbench.
+- Added optional LLM planner: offline heuristic remains default; `auto` falls back without LLM config; `llm` requires an external client.
+- LLM output is constrained to JSON plans and still passes profile grounding, PSE, execution validation, and claim validation.
+- DataAgentBench SQLite/DuckDB adapter can list local `deps_dev_v1` subset tasks.
 
 ### 0.3 (2026-06-14)
 
