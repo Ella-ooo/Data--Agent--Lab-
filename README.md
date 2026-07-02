@@ -74,6 +74,10 @@ OPENAI_API_KEY=... dal analyze --planner auto -q "What was Electronics revenue i
 # 可选 LangGraph 编排，会写入 orchestration/trace.json | Optional graph mode
 dal analyze --orchestrator graph -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
 
+# 检查 / replay 一个历史 run | Inspect / replay a previous run
+dal run inspect runs/run_xxx
+dal run resume runs/run_xxx
+
 # Golden benchmark（真实 Agent）| Golden benchmark (real agent)
 dal bench run --adapter golden --agent analyze --tag core
 
@@ -113,9 +117,9 @@ docs/               # 设计文档 | design docs
 
 ## 状态 | Status
 
-Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。LLM Planner 与 LangGraph orchestration 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE、claim inspection 和 validation gate；graph 模式会导出 orchestration trace。
+Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（9/9 pass），broken-join negative benchmark（1/1 pass）。LLM Planner 与 LangGraph orchestration 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE、claim inspection 和 validation gate；graph 模式会导出 orchestration trace。每个节点会写 checkpoint，历史 run 可 inspect / replay-resume。
 
-Stretch remaining：完整 DAB 多库支持、更多统计诊断、checkpoint/human-in-the-loop。
+Stretch remaining：完整 DAB 多库支持、更多统计诊断、human-in-the-loop。
 
 ---
 

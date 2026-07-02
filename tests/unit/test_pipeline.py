@@ -159,3 +159,13 @@ def test_run_artifacts_created():
     assert artifacts["report_md"]["exists"] is True
     assert artifacts["validation_log"]["exists"] is True
     assert artifacts["result_csv"]["exists"] is True
+    assert artifacts["checkpoint_index"]["exists"] is True
+    checkpoint_index = json.loads((root / "checkpoints/index.json").read_text(encoding="utf-8"))
+    assert [item["node"] for item in checkpoint_index["checkpoints"]] == [
+        "initialize",
+        "profile",
+        "plan_execute",
+        "inspect_claim",
+        "validation_gate",
+        "finalize_report",
+    ]

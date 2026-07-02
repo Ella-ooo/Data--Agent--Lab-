@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.6
+Version: 0.7
 Date: 2026-07-02
-Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, and validation-gated agent loop integrated.
+Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, and run checkpoints integrated.
 
 ## Changelog
+
+### 0.7 (2026-07-02)
+
+- Added lightweight node checkpoints under `checkpoints/`.
+- Added `dal run inspect` for run summaries, checkpoint lists, validation status, and trace nodes.
+- Added `dal run resume` as replay-resume from saved `question.txt` and `data_manifest.json`.
+- Artifact manifests now include `checkpoint_index`.
 
 ### 0.6 (2026-07-02)
 

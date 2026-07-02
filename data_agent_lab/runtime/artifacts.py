@@ -31,6 +31,7 @@ class RunContext:
             "outputs",
             "outputs/figures",
             "validation",
+            "checkpoints",
             "report",
             "evaluator",
         ):
@@ -71,6 +72,34 @@ class RunContext:
         }
         self.write_json("meta.json", payload)
 
+    def write_checkpoint(self, node: str, payload: dict[str, Any]) -> Path:
+        index_path = self.path("checkpoints", "index.json")
+        index = json.loads(index_path.read_text(encoding="utf-8")) if index_path.exists() else {"checkpoints": []}
+        seq = len(index["checkpoints"]) + 1
+        checkpoint_path = self.path("checkpoints", f"{seq:02d}_{node}.json")
+        checkpoint_payload = {
+            "seq": seq,
+            "run_id": self.run_id,
+            "node": node,
+            "revision_count": self.revision_count,
+            "payload": payload,
+            "ts": datetime.now(timezone.utc).isoformat(),
+        }
+        checkpoint_path.write_text(
+            json.dumps(checkpoint_payload, indent=2, ensure_ascii=False) + "\n",
+            encoding="utf-8",
+        )
+        index["checkpoints"].append(
+            {
+                "seq": seq,
+                "node": node,
+                "path": str(checkpoint_path.relative_to(self.root)),
+                "ts": checkpoint_payload["ts"],
+            }
+        )
+        index_path.write_text(json.dumps(index, indent=2, ensure_ascii=False) + "\n", encoding="utf-8")
+        return checkpoint_path
+
     def write_artifact_manifest(self) -> Path:
         artifacts = [
             ("question", "input/question.txt"),
@@ -83,6 +112,7 @@ class RunContext:
             ("result_csv", "outputs/result.csv"),
             ("validation_log", "validation/validation_log.json"),
             ("orchestration_trace", "orchestration/trace.json"),
+            ("checkpoint_index", "checkpoints/index.json"),
             ("report_md", "report/report.md"),
             ("report_html", "report/report.html"),
             ("evaluator_py", "evaluator/test_task.py"),

@@ -21,6 +21,38 @@ def test_analyze_cli_prints_artifact_manifest(tmp_path, capsys):
     assert "Artifact manifest:" in out
 
 
+def test_run_inspect_and_resume_cli(tmp_path, capsys):
+    code = main(
+        [
+            "analyze",
+            "--question",
+            "What was Electronics revenue in 2024-02?",
+            "--data",
+            "tests/golden/csv_revenue_agg/data",
+            "--runs-dir",
+            str(tmp_path),
+        ]
+    )
+    assert code == 0
+    capsys.readouterr()
+    run_root = next(tmp_path.glob("run_*"))
+
+    inspect_code = main(["run", "inspect", str(run_root)])
+    inspect_out = capsys.readouterr().out
+    assert inspect_code == 0
+    summary = json.loads(inspect_out)
+    assert summary["status"] == "completed"
+    assert summary["checkpoint_count"] >= 6
+    assert "validation_gate" in summary["trace_nodes"]
+
+    resumed_dir = tmp_path / "resumed"
+    resume_code = main(["run", "resume", str(run_root), "--runs-dir", str(resumed_dir)])
+    resume_out = capsys.readouterr().out
+    assert resume_code == 0
+    assert "Resumed from:" in resume_out
+    assert any(resumed_dir.glob("run_*"))
+
+
 def test_bench_manifest_cli_writes_infiagent_manifest(tmp_path):
     csv_path = tmp_path / "data" / "sample.csv"
     csv_path.parent.mkdir(parents=True)

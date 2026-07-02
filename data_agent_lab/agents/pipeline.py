@@ -98,6 +98,29 @@ def _record_node(state: PipelineState, node: str, **details: Any) -> None:
                 **details,
             }
         )
+        state.ctx.write_checkpoint(node, _checkpoint_payload(state, node, details))
+
+
+def _checkpoint_payload(state: PipelineState, node: str, details: dict[str, Any]) -> dict[str, Any]:
+    worst = worst_severity(state.all_checks).value if state.all_checks else None
+    return {
+        "node": node,
+        "details": details,
+        "question": state.question,
+        "data_path": str(state.data_path),
+        "planner_mode": state.planner_mode,
+        "orchestrator": state.orchestration,
+        "plan_task_type": state.plan.get("task_type"),
+        "planner_source": state.plan.get("planner_source"),
+        "sql_present": bool(state.sql),
+        "result_preview_rows": len(state.result_preview),
+        "check_count": len(state.all_checks),
+        "worst_severity": worst,
+        "gate_decision": state.gate_decision,
+        "status": state.status,
+        "exec_error": state.exec_error,
+        "planning_error": state.planning_error,
+    }
 
 
 def initialize_run_state(state: PipelineState) -> PipelineState:
@@ -315,6 +338,8 @@ def finalize_run_state(state: PipelineState) -> PipelineState:
     ctx.finalize_meta(
         runtime_ms=int((time.perf_counter() - state.started) * 1000),
         agent="heuristic-v1",
+        status=state.status,
+        gate_decision=state.gate_decision,
         exec_error=state.exec_error or state.planning_error,
     )
     ctx.append_ledger({"event": "artifact_manifest_written", "path": str(ctx.path("artifact_manifest.json"))})

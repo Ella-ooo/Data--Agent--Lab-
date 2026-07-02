@@ -8,6 +8,7 @@ dist/
 build/
 runs/run_*/
 runs/benchmarks/
+runs/*/
 !.gitkeep
 output/
 .DS_Store

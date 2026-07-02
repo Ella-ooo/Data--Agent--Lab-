@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.6
+版本：0.7
 日期：2026-07-02
-状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排与 validation-gated agent loop 均已接入。
+状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop 与 run checkpoints 均已接入。
 
 ## 版本变更
+
+### 0.7（2026-07-02）
+
+- 新增轻量节点 checkpoint，写入 `checkpoints/`。
+- 新增 `dal run inspect`，可查看 run 摘要、checkpoint 列表、验证状态和 trace 节点。
+- 新增 `dal run resume`，基于保存的 `question.txt` 与 `data_manifest.json` 做 replay-resume。
+- Artifact manifest 现在包含 `checkpoint_index`。
 
 ### 0.6（2026-07-02）
 

@@ -55,6 +55,10 @@ OPENAI_API_KEY=... dal analyze --planner auto -q "What was Electronics revenue i
 # 可选：启用 LangGraph 编排
 pip install -e ".[graph]"
 dal analyze --orchestrator graph -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data
+
+# 检查 / replay 历史 run
+dal run inspect runs/run_xxx
+dal run resume runs/run_xxx
 ```
 
 ## GitHub 仓库设置建议

@@ -16,6 +16,7 @@ from data_agent_lab.benchmarks.runner import BenchmarkRunner, format_report_summ
 from data_agent_lab.benchmarks.stubs import failing_agent, stub_agent
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
+from data_agent_lab.runtime.checkpoints import load_run_summary
 
 
 def _build_llm_client(planner_mode: str):
@@ -52,6 +53,26 @@ def _build_parser() -> argparse.ArgumentParser:
         choices=["sync", "auto", "graph"],
         default="sync",
         help="Execution orchestrator. 'graph' requires the optional LangGraph extra.",
+    )
+
+    run = sub.add_parser("run", help="Inspect or replay previous runs")
+    run_sub = run.add_subparsers(dest="run_command", required=True)
+
+    inspect_cmd = run_sub.add_parser("inspect", help="Print run summary and checkpoints")
+    inspect_cmd.add_argument("run_root", type=Path)
+
+    resume_cmd = run_sub.add_parser("resume", help="Replay a previous run from its saved input manifest")
+    resume_cmd.add_argument("run_root", type=Path)
+    resume_cmd.add_argument("--runs-dir", type=Path)
+    resume_cmd.add_argument(
+        "--orchestrator",
+        choices=["sync", "auto", "graph"],
+        help="Override saved orchestrator",
+    )
+    resume_cmd.add_argument(
+        "--planner",
+        choices=["heuristic", "auto", "llm"],
+        help="Override saved planner mode",
     )
 
     bench = sub.add_parser("bench", help="Benchmark adapters")
@@ -147,6 +168,34 @@ def main(argv: list[str] | None = None) -> int:
         manifest = result.run_root / "artifact_manifest.json"
         if manifest.exists():
             print(f"Artifact manifest: {manifest}")
+        return 0 if result.status == "completed" else 2
+
+    if args.command == "run" and args.run_command == "inspect":
+        summary = load_run_summary(args.run_root)
+        print(json.dumps(summary, indent=2, ensure_ascii=False))
+        return 0
+
+    if args.command == "run" and args.run_command == "resume":
+        summary = load_run_summary(args.run_root)
+        if not summary.get("question") or not summary.get("data_path"):
+            print("Run is missing question or data_path and cannot be resumed.", file=sys.stderr)
+            return 2
+        planner_mode = args.planner or summary.get("planner_mode") or "heuristic"
+        orchestrator = args.orchestrator or summary.get("orchestrator") or "sync"
+        llm_client = _build_llm_client(planner_mode)
+        result = analyze(
+            summary["question"],
+            Path(summary["data_path"]),
+            runs_dir=args.runs_dir,
+            planner_mode=planner_mode,
+            llm_client=llm_client,
+            orchestrator=orchestrator,
+        )
+        print(f"Resumed from: {args.run_root}")
+        print(f"Run: {result.run_id}")
+        print(f"Status: {result.status}")
+        print(f"Answer: {result.answer}")
+        print(f"Artifacts: {result.run_root}")
         return 0 if result.status == "completed" else 2
 
     if args.command == "bench" and args.bench_command == "adapters":
