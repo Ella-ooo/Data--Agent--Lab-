@@ -136,6 +136,15 @@ def test_analyze_linear_regression_key_driver():
     assert result.plan["task_type"] == "regression"
     assert "ad_spend" in result.answer
     assert (result.run_root / "outputs/result.csv").exists()
+    diagnostics = json.loads((result.run_root / "outputs/regression_diagnostics.json").read_text(encoding="utf-8"))
+    assert diagnostics["n_used"] == 6
+    assert diagnostics["r_squared"] is not None
+    assert diagnostics["max_vif"] == "inf"
+    validation = json.loads((result.run_root / "validation/validation_log.json").read_text(encoding="utf-8"))
+    check_names = {check["name"] for check in validation["checks"]}
+    assert "regression_sample_size" in check_names
+    assert "regression_multicollinearity" in check_names
+    assert validation["worst_severity"] == "warning"
 
 
 def test_analyze_dirty_join_uses_normalized_key():

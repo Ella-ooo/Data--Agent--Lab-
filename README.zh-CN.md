@@ -33,6 +33,8 @@ Data-Agent-Lab 解决的是常见 data agent「答案流畅但不可靠」的问
 
 编排层已接入 **可选 LangGraph**：默认仍走同步 pipeline；安装 `.[graph]` 后可用 `--orchestrator graph` 运行，并在每次 run 中写入 `orchestration/trace.json`。Graph 里已经有 `inspect_claim` 和 `validation_gate` 节点，critical validation 会显式路由到 blocked。
 
+统计模块已支持回归诊断：每次 OLS 会输出样本量、缺失行、R²、adjusted R²、模型 p-value 和 VIF 共线性 warning。
+
 ## 适用场景
 
 - 本地 CSV / SQLite / DuckDB 的描述性分析与数据质量检查

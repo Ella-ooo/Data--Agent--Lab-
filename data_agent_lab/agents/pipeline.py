@@ -24,6 +24,7 @@ from data_agent_lab.validation.claim_checks import claim_validation, workflow_re
 from data_agent_lab.validation.data_checks import validate_dataset, validate_join_loss, validate_plan_to_code, validate_query_result
 from data_agent_lab.validation.evaluator_writer import write_evaluator
 from data_agent_lab.validation.plan_semantics import verify_plan_semantics
+from data_agent_lab.validation.stats_checks import validate_regression_diagnostics
 from data_agent_lab.validation.types import Severity, ValidationCheck, checks_to_log, worst_severity
 
 
@@ -51,6 +52,13 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
             return str(preview[0].get("column", preview[0]))
     if not preview:
         return ""
+    if plan.get("task_type") == "regression":
+        row = preview[0]
+        feature = row.get("feature", "unknown")
+        coef = row.get("coef")
+        pvalue = row.get("pvalue")
+        vif = row.get("vif")
+        return f"Top driver: {feature} (coef={coef}, pvalue={pvalue}, vif={vif})"
     row = preview[0]
     if len(row) == 1:
         return str(next(iter(row.values())))
@@ -228,6 +236,8 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
                 revision += 1
                 ctx.revision_count = revision
                 continue
+            ctx.write_json("outputs/regression_diagnostics.json", reg_result.diagnostics)
+            state.all_checks.extend(validate_regression_diagnostics(reg_result.diagnostics, reg_result.preview))
             state.result_preview = reg_result.preview
             break
 

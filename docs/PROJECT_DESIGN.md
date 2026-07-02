@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.7
+Version: 0.8
 Date: 2026-07-02
-Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, and run checkpoints integrated.
+Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, and regression diagnostics integrated.
 
 ## Changelog
+
+### 0.8 (2026-07-02)
+
+- Upgraded OLS regression from coefficient ranking to diagnostic output.
+- Added `outputs/regression_diagnostics.json` with sample size, dropped rows, R², adjusted R², model p-value, condition number, and VIF.
+- Added regression validation checks for sample size, missingness, fit summary, significant features, and multicollinearity.
+- Regression answers now summarize the top driver instead of dumping raw rows.
 
 ### 0.7 (2026-07-02)
 

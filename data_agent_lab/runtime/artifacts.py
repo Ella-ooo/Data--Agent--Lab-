@@ -110,6 +110,7 @@ class RunContext:
             ("plan_semantics", "plan/plan_semantics.json"),
             ("sql", "code/queries.sql"),
             ("result_csv", "outputs/result.csv"),
+            ("regression_diagnostics", "outputs/regression_diagnostics.json"),
             ("validation_log", "validation/validation_log.json"),
             ("orchestration_trace", "orchestration/trace.json"),
             ("checkpoint_index", "checkpoints/index.json"),

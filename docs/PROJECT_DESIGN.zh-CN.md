@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.7
+版本：0.8
 日期：2026-07-02
-状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop 与 run checkpoints 均已接入。
+状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints 与回归诊断均已接入。
 
 ## 版本变更
+
+### 0.8（2026-07-02）
+
+- 将 OLS 回归从系数排序升级为诊断输出。
+- 新增 `outputs/regression_diagnostics.json`，包含样本量、丢弃行、R²、adjusted R²、模型 p-value、condition number 和 VIF。
+- 新增回归验证项：样本量、缺失率、拟合摘要、显著特征和多重共线性。
+- 回归答案现在摘要 top driver，不再直接输出原始行字典。
 
 ### 0.7（2026-07-02）
 
