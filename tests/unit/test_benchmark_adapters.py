@@ -6,6 +6,7 @@ import pytest
 from data_agent_lab.benchmarks.adapters.golden import GoldenBenchmarkAdapter
 from data_agent_lab.benchmarks.adapters.infiagent_dabench import InfiAgentDABenchAdapter
 from data_agent_lab.benchmarks.adapters.data_agent_bench import DataAgentBenchAdapter
+from data_agent_lab.benchmarks.adapters.kaggle import KaggleBenchmarkAdapter
 from data_agent_lab.benchmarks.manifest import generate_infiagent_manifest, write_manifest
 from data_agent_lab.benchmarks.registry import get_adapter, list_adapters
 from data_agent_lab.benchmarks.runner import BenchmarkRunner, build_report
@@ -13,9 +14,9 @@ from data_agent_lab.benchmarks.stubs import failing_agent, stub_agent
 from data_agent_lab.config import GOLDEN_TASKS_DIR
 
 
-def test_list_adapters_includes_three():
+def test_list_adapters_includes_registered_sources():
     names = {item["name"] for item in list_adapters()}
-    assert names == {"golden", "infiagent", "dab"}
+    assert names == {"golden", "infiagent", "dab", "kaggle"}
 
 
 def test_golden_adapter_lists_fixtures():
@@ -92,6 +93,19 @@ def test_infiagent_adapter_reads_manifest(tmp_path):
     assert len(tasks) == 1
     passed, _ = adapter.evaluate(tasks[0], "1")
     assert passed is True
+
+
+def test_kaggle_adapter_lists_offline_examples():
+    adapter = KaggleBenchmarkAdapter()
+    tasks = adapter.list_tasks(subset="demo")
+    ids = {task.task_id for task in tasks}
+    assert "kaggle/customer_churn_highest_risk_segment" in ids
+    task = [t for t in tasks if t.task_id == "kaggle/customer_churn_highest_risk_segment"][0]
+    assert task.metadata["competition"] == "customer-churn-risk"
+    assert adapter.evaluate(task, "SMB has the highest average churn risk") == (
+        True,
+        "contains expected substring",
+    )
 
 
 def test_generate_infiagent_manifest_from_task_json(tmp_path):

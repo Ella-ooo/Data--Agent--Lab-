@@ -46,6 +46,7 @@ flowchart LR
 | `golden` | Internal | `tests/golden/*/task.json` | JSON spec in task file |
 | `infiagent` | Stage 2 | Local manifest + CSV paths | Closed-form expected value |
 | `dab` | Stage 4 | DataAgentBench clone (`--root`) | Per-query `validate.py` |
+| `kaggle` | Competition sandbox | `examples/kaggle/*/task.json` | JSON spec in task file |
 
 Implementation lives under `data_agent_lab/benchmarks/`.
 
@@ -157,6 +158,10 @@ dal bench run --adapter golden --agent analyze --tag core
 
 # Saved report
 dal bench report runs/benchmarks/golden_20260614T120000Z/report.json
+
+# Offline Kaggle-style competition sandbox
+dal bench list --adapter kaggle --subset demo
+dal bench run --adapter kaggle --agent analyze --subset demo
 ```
 
 Exit codes:
@@ -199,7 +204,7 @@ Benchmark work runs **alongside** agent slices, not after S5:
 | S2 | Single-table loop + PSE grain | Avg-of-avgs golden trap (**done**) |
 | S3 | Multi-table Core + field extractor | Join-loss, broken-join block, text-field extraction, and infiagent manifest tooling (**done**) |
 | S4 | Stretch analytics | Rolling/z-score/percent-change/grouped anomaly diagnostics, regression, dirty join normalization, and generated infiagent subset (**done**) |
-| S5 | Streamlit UI | Workbench UI (**done**); DAB subset runs require upstream clone |
+| S5 | Streamlit UI | Workbench UI and Kaggle-style sandbox (**done**); DAB subset runs require upstream clone |
 
 ## 9. Non-Goals
 
@@ -213,5 +218,6 @@ Benchmark work runs **alongside** agent slices, not after S5:
 - `dal bench run --adapter golden --agent stub` achieves 100% on configured fixtures.
 - `dal bench run --adapter golden --agent analyze --tag core` achieves 100% on Core golden fixtures.
 - `dal bench run --adapter golden --agent analyze --tag broken-join` blocks broken joins successfully.
+- `dal bench run --adapter kaggle --agent analyze --subset demo` achieves 100% on offline Kaggle-style fixtures.
 - DAB adapter lists SQLite/DuckDB subset when `--root` is provided.
 - Exported `submission.json` matches DAB leaderboard schema for `dab` adapter.

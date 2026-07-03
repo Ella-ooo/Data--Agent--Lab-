@@ -1,10 +1,18 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.9
+Version: 1.0
 Date: 2026-07-03
-Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
+Status: Core/S4/S5 implemented; Kaggle-style sandbox, optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
 
 ## Changelog
+
+### 1.0 (2026-07-03)
+
+- Added `examples/kaggle/` as an offline Kaggle-style testbed.
+- Added the `kaggle` benchmark adapter for `dal bench list/run --adapter kaggle`.
+- Added a churn-risk grouped-ranking scenario for `highest average risk by segment`.
+- Restyled the Streamlit workbench into a polished data-agent console with answer, validation, SQL, report, and artifact tabs.
+- Added `docs/PROGRESS_AND_COMPETITION_PLAN.zh-CN.md` for progress, gaps, and competition roadmap.
 
 ### 0.9 (2026-07-03)
 

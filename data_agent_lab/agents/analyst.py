@@ -147,6 +147,8 @@ def build_sql(plan: dict[str, Any]) -> str:
     filters = plan.get("filters", [])
     agg = "sum"
     alias = None
+    rank_by = None
+    rank_order = "desc"
     extraction_exprs = _extraction_expression_map(plan)
 
     for step in plan.get("steps", []):
@@ -155,6 +157,9 @@ def build_sql(plan: dict[str, Any]) -> str:
             group_by = step.get("group_by", [])
             agg = step.get("agg", "sum")
             alias = step.get("alias")
+        if step.get("op") == "rank":
+            rank_by = step.get("by")
+            rank_order = str(step.get("order", "desc")).lower()
         if step.get("op") == "filter":
             filters = step.get("filters", filters)
 
@@ -176,6 +181,11 @@ def build_sql(plan: dict[str, Any]) -> str:
     if group_by:
         group_q = ", ".join(_quote(g) for g in group_by)
         select = f"{group_q}, {agg.upper()}({metric_q}) AS {metric_alias}"
-        return f"SELECT {select} FROM {table}{where_sql} GROUP BY {group_q} ORDER BY {group_q}"
+        if rank_by:
+            direction = "ASC" if rank_order == "asc" else "DESC"
+            order_sql = f"{_quote(rank_by)} {direction}, {group_q}"
+        else:
+            order_sql = group_q
+        return f"SELECT {select} FROM {table}{where_sql} GROUP BY {group_q} ORDER BY {order_sql}"
 
     return f"SELECT {agg.upper()}({metric_q}) AS {metric_alias} FROM {table}{where_sql}"

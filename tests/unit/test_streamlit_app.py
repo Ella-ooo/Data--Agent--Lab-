@@ -1,4 +1,4 @@
-from data_agent_lab.ui.streamlit_app import save_uploaded_csvs, validation_summary
+from data_agent_lab.ui.streamlit_app import APP_CSS, EXAMPLE_DATASETS, EXAMPLE_QUESTIONS, save_uploaded_csvs, validation_summary
 
 
 class Upload:
@@ -37,3 +37,11 @@ def test_save_uploaded_csvs_writes_files(tmp_path):
 
     assert (target / "unsafe.csv").read_bytes() == b"x\n1\n"
     assert (target / "safe.csv").read_bytes() == b"y\n2\n"
+
+
+def test_streamlit_demo_includes_kaggle_console_example():
+    assert "Kaggle churn risk" in EXAMPLE_DATASETS
+    assert EXAMPLE_DATASETS["Kaggle churn risk"].as_posix().endswith("examples/kaggle/customer-churn-risk/data")
+    assert "highest average churn risk" in EXAMPLE_QUESTIONS["Kaggle churn risk"]
+    assert ".dal-hero" in APP_CSS
+    assert "--dal-cyan" in APP_CSS

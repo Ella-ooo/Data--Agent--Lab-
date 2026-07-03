@@ -7,12 +7,14 @@ from typing import Any
 from data_agent_lab.benchmarks.adapters.data_agent_bench import DataAgentBenchAdapter
 from data_agent_lab.benchmarks.adapters.golden import GoldenBenchmarkAdapter
 from data_agent_lab.benchmarks.adapters.infiagent_dabench import InfiAgentDABenchAdapter
+from data_agent_lab.benchmarks.adapters.kaggle import KaggleBenchmarkAdapter
 from data_agent_lab.benchmarks.base import BenchmarkAdapter, BenchmarkStage
 
 ADAPTER_REGISTRY: dict[str, type[BenchmarkAdapter]] = {
     "golden": GoldenBenchmarkAdapter,
     "infiagent": InfiAgentDABenchAdapter,
     "dab": DataAgentBenchAdapter,
+    "kaggle": KaggleBenchmarkAdapter,
 }
 
 
@@ -40,5 +42,10 @@ def list_adapters() -> list[dict[str, str]]:
             "name": "dab",
             "stage": BenchmarkStage.DAB.value,
             "description": "DataAgentBench SQLite/DuckDB subset (requires --root path)",
+        },
+        {
+            "name": "kaggle",
+            "stage": BenchmarkStage.KAGGLE.value,
+            "description": "Offline Kaggle-style scenarios under examples/kaggle/",
         },
     ]

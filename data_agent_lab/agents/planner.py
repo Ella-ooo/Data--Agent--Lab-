@@ -266,6 +266,27 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
             "regression": {"target": target_col, "features": features},
         }
 
+    risk_col = _find_column(table, ("churn_risk", "risk", "probability", "score"))
+    if any(k in q for k in ("highest", "top", "largest", "most")) and any(k in q for k in ("risk", "score")) and risk_col:
+        group_col = _requested_anomaly_group(question, table, excluded={risk_col})
+        if group_col:
+            return {
+                "version": 1,
+                "task_type": "descriptive",
+                "tables": [table_name],
+                "columns": [group_col, risk_col],
+                "aggregation_grain": "group",
+                "required_operations": ["aggregate", "rank"],
+                "steps": [
+                    {"op": "aggregate", "group_by": [group_col], "metric": risk_col, "agg": "avg", "alias": f"avg_{risk_col}"},
+                    {"op": "rank", "by": f"avg_{risk_col}", "order": "desc"},
+                ],
+                "expected_result_columns": [group_col, f"avg_{risk_col}"],
+                "expect_nonempty": True,
+                "uses_limit": False,
+                "filters": filters,
+            }
+
     if requested_year and text_year_col and metric_col and not filters:
         extracted_name = f"{text_year_col}_year"
         return {

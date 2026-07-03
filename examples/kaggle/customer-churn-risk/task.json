@@ -1,0 +1,17 @@
+{
+  "task_id": "kaggle/customer_churn_highest_risk_segment",
+  "competition": "customer-churn-risk",
+  "question": "Which customer segment has the highest average churn risk?",
+  "data_paths": ["data/train.csv"],
+  "tags": ["kaggle", "classification", "churn", "grouped-ranking"],
+  "subset": "demo",
+  "metric": "grouped average risk",
+  "submission_format": {
+    "type": "answer",
+    "expected_columns": ["segment", "avg_churn_risk"]
+  },
+  "evaluator": {
+    "type": "contains",
+    "expected": "SMB"
+  }
+}

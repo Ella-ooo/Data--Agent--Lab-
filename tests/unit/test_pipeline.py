@@ -19,6 +19,7 @@ ANOMALY_DATA = ROOT / "tests/golden/monthly_anomaly/data"
 GROUPED_ANOMALY_DATA = ROOT / "tests/golden/grouped_anomaly/data"
 REGRESSION_DATA = ROOT / "tests/golden/linear_regression_drivers/data"
 DIRTY_JOIN_DATA = ROOT / "tests/golden/dirty_join_normalized/data"
+KAGGLE_CHURN_DATA = ROOT / "examples/kaggle/customer-churn-risk/data"
 
 
 def test_profile_csv_folder():
@@ -174,6 +175,16 @@ def test_analyze_linear_regression_key_driver():
     assert "regression_sample_size" in check_names
     assert "regression_multicollinearity" in check_names
     assert validation["worst_severity"] == "warning"
+
+
+def test_analyze_kaggle_churn_highest_risk_segment():
+    result = analyze("Which customer segment has the highest average churn risk?", KAGGLE_CHURN_DATA)
+    assert result.status == "completed"
+    assert result.plan["aggregation_grain"] == "group"
+    assert result.plan["steps"][-1]["op"] == "rank"
+    assert "AVG" in result.sql
+    assert 'ORDER BY "avg_churn_risk" DESC' in result.sql
+    assert "SMB" in result.answer
 
 
 def test_analyze_dirty_join_uses_normalized_key():

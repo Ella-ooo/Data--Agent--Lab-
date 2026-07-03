@@ -1,0 +1,11 @@
+customer_id,segment,tenure_months,monthly_charges,support_tickets,churn_risk
+C001,Enterprise,36,420,1,0.18
+C002,Enterprise,42,390,0,0.12
+C003,Enterprise,18,510,2,0.24
+C004,Midmarket,14,240,2,0.38
+C005,Midmarket,22,260,1,0.31
+C006,Midmarket,9,210,3,0.44
+C007,SMB,5,95,4,0.72
+C008,SMB,8,110,3,0.66
+C009,SMB,3,80,5,0.81
+C010,SMB,11,120,2,0.59

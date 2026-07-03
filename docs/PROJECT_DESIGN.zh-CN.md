@@ -1,10 +1,18 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.9
+版本：1.0
 日期：2026-07-03
-状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
+状态：Core/S4/S5 已实现；Kaggle-style 测试场、可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
 
 ## 版本变更
+
+### 1.0（2026-07-03）
+
+- 新增 `examples/kaggle/` 离线 Kaggle-style 测试场景。
+- 新增 `kaggle` benchmark adapter，可通过 `dal bench list/run --adapter kaggle` 运行。
+- 新增 churn-risk 分组排名任务，验证 `highest average risk by segment` 分析模式。
+- Streamlit workbench 改造为科技感 demo console，突出 answer、validation、SQL、report 与 artifact tabs。
+- 新增进度与比赛化路线文档：`docs/PROGRESS_AND_COMPETITION_PLAN.zh-CN.md`。
 
 ### 0.9（2026-07-03）
 

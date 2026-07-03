@@ -17,9 +17,162 @@ from data_agent_lab.agents.pipeline import AnalyzeResult, analyze
 from data_agent_lab.config import RUNS_DIR
 
 
+APP_CSS = """
+<style>
+:root {
+  --dal-bg: #080b12;
+  --dal-panel: #101725;
+  --dal-panel-2: #121c2d;
+  --dal-border: rgba(132, 184, 255, 0.18);
+  --dal-text: #edf5ff;
+  --dal-muted: #8ea4bd;
+  --dal-cyan: #2ee7ff;
+  --dal-green: #7cffb2;
+  --dal-amber: #ffc857;
+  --dal-red: #ff6b6b;
+}
+.stApp {
+  color: var(--dal-text);
+  background:
+    radial-gradient(circle at 16% 8%, rgba(46, 231, 255, 0.18), transparent 34%),
+    radial-gradient(circle at 82% 0%, rgba(124, 255, 178, 0.10), transparent 32%),
+    linear-gradient(180deg, #080b12 0%, #0b1020 55%, #070a11 100%);
+}
+header[data-testid="stHeader"],
+[data-testid="stToolbar"] {
+  display: none;
+}
+.stApp > div:first-child {
+  padding-top: 0;
+}
+[data-testid="stSidebar"] {
+  background: linear-gradient(180deg, rgba(13, 19, 33, 0.98), rgba(7, 10, 18, 0.98));
+  border-right: 1px solid var(--dal-border);
+}
+[data-testid="stSidebar"] * {
+  color: var(--dal-text);
+}
+.block-container {
+  max-width: 1220px;
+  padding-top: 2rem;
+}
+.dal-hero {
+  border: 1px solid var(--dal-border);
+  background: linear-gradient(135deg, rgba(16, 23, 37, 0.92), rgba(11, 19, 34, 0.78));
+  border-radius: 10px;
+  padding: 24px 26px;
+  box-shadow: 0 24px 80px rgba(0, 0, 0, 0.35);
+}
+.dal-hero h1 {
+  margin: 0 0 8px 0;
+  color: var(--dal-text);
+  font-size: 34px;
+  line-height: 1.08;
+  letter-spacing: 0;
+}
+.dal-hero p {
+  margin: 0;
+  color: var(--dal-muted);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.dal-status-grid {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 12px;
+  margin: 16px 0 22px;
+}
+.dal-status-card {
+  border: 1px solid var(--dal-border);
+  background: rgba(16, 23, 37, 0.74);
+  border-radius: 8px;
+  padding: 14px 16px;
+}
+.dal-status-card span {
+  display: block;
+  color: var(--dal-muted);
+  font-size: 12px;
+  margin-bottom: 6px;
+}
+.dal-status-card strong {
+  color: var(--dal-text);
+  font-size: 20px;
+  line-height: 1.2;
+}
+.dal-workflow {
+  display: grid;
+  grid-template-columns: repeat(5, minmax(0, 1fr));
+  gap: 8px;
+  margin: 12px 0 20px;
+}
+.dal-step {
+  border: 1px solid rgba(46, 231, 255, 0.18);
+  background: rgba(46, 231, 255, 0.06);
+  border-radius: 8px;
+  padding: 10px 12px;
+  color: var(--dal-muted);
+  font-size: 12px;
+}
+.dal-step strong {
+  display: block;
+  color: var(--dal-cyan);
+  font-size: 13px;
+  margin-bottom: 3px;
+}
+.dal-answer {
+  border-left: 3px solid var(--dal-green);
+  background: rgba(124, 255, 178, 0.08);
+  padding: 14px 16px;
+  border-radius: 8px;
+  color: var(--dal-text);
+  font-size: 15px;
+  line-height: 1.55;
+}
+.dal-chip {
+  display: inline-block;
+  border: 1px solid rgba(46, 231, 255, 0.24);
+  background: rgba(46, 231, 255, 0.07);
+  color: var(--dal-cyan);
+  border-radius: 999px;
+  padding: 4px 10px;
+  margin: 0 6px 6px 0;
+  font-size: 12px;
+}
+.stTabs [data-baseweb="tab-list"] {
+  gap: 8px;
+}
+.stTabs [data-baseweb="tab"] {
+  border: 1px solid var(--dal-border);
+  border-radius: 8px;
+  background: rgba(16, 23, 37, 0.64);
+  color: var(--dal-muted);
+}
+textarea,
+input,
+[role="combobox"] {
+  color: #142033 !important;
+}
+button[kind="primary"] {
+  background: linear-gradient(90deg, var(--dal-cyan), var(--dal-green)) !important;
+  color: #061018 !important;
+  border: 0 !important;
+}
+@media (max-width: 860px) {
+  .dal-status-grid, .dal-workflow {
+    grid-template-columns: 1fr 1fr;
+  }
+  .dal-hero h1 {
+    font-size: 27px;
+  }
+}
+</style>
+"""
+
+
 EXAMPLE_DATASETS = {
     "Revenue aggregation": Path("examples/csv_revenue/data"),
     "Multi-table join": Path("examples/multi_table"),
+    "Kaggle churn risk": Path("examples/kaggle/customer-churn-risk/data"),
     "S4 monthly anomaly": Path("tests/golden/monthly_anomaly/data"),
     "S4 grouped anomaly": Path("tests/golden/grouped_anomaly/data"),
     "S4 regression": Path("tests/golden/linear_regression_drivers/data"),
@@ -29,6 +182,7 @@ EXAMPLE_DATASETS = {
 EXAMPLE_QUESTIONS = {
     "Revenue aggregation": "What was Electronics revenue in 2024-02?",
     "Multi-table join": "What is total order amount by customer name?",
+    "Kaggle churn risk": "Which customer segment has the highest average churn risk?",
     "S4 monthly anomaly": "Find abnormal revenue changes by month.",
     "S4 grouped anomaly": "Find abnormal revenue changes by month by segment.",
     "S4 regression": "Run regression and explain key drivers of sales.",
@@ -66,6 +220,32 @@ def load_json(path: Path) -> dict[str, Any]:
     return json.loads(path.read_text(encoding="utf-8"))
 
 
+def render_shell() -> None:
+    st.markdown(APP_CSS, unsafe_allow_html=True)
+    st.markdown(
+        """
+        <section class="dal-hero">
+          <h1>Data-Agent-Lab</h1>
+          <p>Verification-native data agent console for CSV/SQL tasks, benchmark runs, anomaly diagnostics, regression evidence, and reproducible artifacts.</p>
+        </section>
+        <div class="dal-status-grid">
+          <div class="dal-status-card"><span>Core golden</span><strong>10/10</strong></div>
+          <div class="dal-status-card"><span>Negative gate</span><strong>1/1</strong></div>
+          <div class="dal-status-card"><span>Benchmark adapters</span><strong>4</strong></div>
+          <div class="dal-status-card"><span>Artifacts</span><strong>Report + logs</strong></div>
+        </div>
+        <div class="dal-workflow">
+          <div class="dal-step"><strong>01 Profile</strong>Catalog + schema</div>
+          <div class="dal-step"><strong>02 Plan</strong>PSE contract</div>
+          <div class="dal-step"><strong>03 Execute</strong>Read-only DuckDB</div>
+          <div class="dal-step"><strong>04 Inspect</strong>Claim checks</div>
+          <div class="dal-step"><strong>05 Package</strong>Replayable run</div>
+        </div>
+        """,
+        unsafe_allow_html=True,
+    )
+
+
 def render_artifacts(result: AnalyzeResult) -> None:
     validation_path = result.run_root / "validation" / "validation_log.json"
     report_path = result.run_root / "report" / "report.md"
@@ -74,41 +254,42 @@ def render_artifacts(result: AnalyzeResult) -> None:
     anomaly_diagnostics_path = result.run_root / "outputs" / "anomaly_diagnostics.json"
     artifact_manifest_path = result.run_root / "artifact_manifest.json"
 
-    validation_log = load_json(validation_path)
-    if validation_log:
-        st.subheader("Validation")
-        summary = validation_summary(validation_log)
-        cols = st.columns(5)
-        cols[0].metric("Worst", str(summary["worst_severity"]))
-        cols[1].metric("Checks", summary["total_checks"])
-        cols[2].metric("Failed", summary["failed_checks"])
-        cols[3].metric("Warnings", summary["warnings"])
-        cols[4].metric("Critical", summary["critical"])
-        with st.expander("Validation log", expanded=summary["failed_checks"] > 0):
+    tab_result, tab_validation, tab_code, tab_report, tab_artifacts = st.tabs(
+        ["Result", "Validation", "Code", "Report", "Artifacts"]
+    )
+
+    with tab_result:
+        if result_csv.exists():
+            st.dataframe(pd.read_csv(result_csv), width="stretch")
+        anomaly_diagnostics = load_json(anomaly_diagnostics_path)
+        if anomaly_diagnostics:
+            st.markdown("".join(f'<span class="dal-chip">{item}</span>' for item in anomaly_diagnostics.get("methods", [])), unsafe_allow_html=True)
+            st.json(anomaly_diagnostics)
+
+    with tab_validation:
+        validation_log = load_json(validation_path)
+        if validation_log:
+            summary = validation_summary(validation_log)
+            cols = st.columns(5)
+            cols[0].metric("Worst", str(summary["worst_severity"]))
+            cols[1].metric("Checks", summary["total_checks"])
+            cols[2].metric("Failed", summary["failed_checks"])
+            cols[3].metric("Warnings", summary["warnings"])
+            cols[4].metric("Critical", summary["critical"])
             st.json(validation_log)
 
-    if result_csv.exists():
-        st.subheader("Result")
-        st.dataframe(pd.read_csv(result_csv), use_container_width=True)
+    with tab_code:
+        if sql_path.exists():
+            st.code(sql_path.read_text(encoding="utf-8"), language="sql")
 
-    anomaly_diagnostics = load_json(anomaly_diagnostics_path)
-    if anomaly_diagnostics:
-        st.subheader("Anomaly diagnostics")
-        st.json(anomaly_diagnostics)
+    with tab_report:
+        if report_path.exists():
+            st.markdown(report_path.read_text(encoding="utf-8"))
 
-    if sql_path.exists():
-        st.subheader("Generated SQL / Execution Plan")
-        st.code(sql_path.read_text(encoding="utf-8"), language="sql")
-
-    if report_path.exists():
-        st.subheader("Report")
-        st.markdown(report_path.read_text(encoding="utf-8"))
-
-    st.subheader("Artifacts")
-    st.code(str(result.run_root))
-    manifest = load_json(artifact_manifest_path)
-    if manifest:
-        with st.expander("Artifact manifest"):
+    with tab_artifacts:
+        st.code(str(result.run_root))
+        manifest = load_json(artifact_manifest_path)
+        if manifest:
             st.json(manifest)
 
 
@@ -117,10 +298,10 @@ def main() -> None:
         raise RuntimeError("Streamlit is not installed. Install with `pip install -e '.[ui]'`.")
 
     st.set_page_config(page_title="Data-Agent-Lab", layout="wide")
-    st.title("Data-Agent-Lab Workbench")
+    render_shell()
 
     with st.sidebar:
-        st.header("Data")
+        st.header("Run Control")
         source_mode = st.radio("Source", ["Example", "Local path", "Upload CSV"], horizontal=False)
         data_path: Path | None = None
 
@@ -154,7 +335,7 @@ def main() -> None:
         else:
             st.error(f"{result.status} · `{result.run_id}`")
         st.subheader("Answer")
-        st.write(result.answer)
+        st.markdown(f'<div class="dal-answer">{result.answer}</div>', unsafe_allow_html=True)
         render_artifacts(result)
 
 

@@ -11,6 +11,7 @@ class BenchmarkStage(str, Enum):
     GOLDEN = "golden"
     INFIAGENT = "infiagent"
     DAB = "dab"
+    KAGGLE = "kaggle"
 
 
 @dataclass(frozen=True)

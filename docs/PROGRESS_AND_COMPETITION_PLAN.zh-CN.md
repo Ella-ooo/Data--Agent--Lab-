@@ -1,0 +1,111 @@
+# Data-Agent-Lab 进度与比赛化路线
+
+日期：2026-07-03
+
+## 1. 当前进度
+
+已完成：
+
+| 模块 | 状态 | 说明 |
+| --- | --- | --- |
+| 数据接入 | 已实现 | CSV / SQLite / DuckDB，本地只读 DuckDB 执行 |
+| Profiling | 已实现 | row count、空值率、distinct、numeric stats、文本字段启发式 |
+| Planner | 已实现基础版 | heuristic + 可选 LLM JSON planner；支持 fallback |
+| PSE / 验证 | 已实现 | grain、operation completeness、result shape、join loss、claim evidence |
+| SQL 执行 | 已实现 | 只读 SQL、result.csv、错误进入 validation |
+| 多表 join | 已实现基础版 | join-loss、broken-join block、dirty join deterministic normalization |
+| 文本字段抽取 | 已实现基础版 | 年份抽取 golden task |
+| 异常检测 | 已增强 | rolling baseline、z-score、percent-change、grouped anomaly diagnostics |
+| 回归 | 已实现基础版 | statsmodels OLS、R²、p-value、VIF、样本量与缺失诊断 |
+| 编排 | 已实现 | sync pipeline + 可选 LangGraph graph mode |
+| 复现 | 已实现 | run artifacts、ledger、checkpoints、resume |
+| Benchmark | 已实现 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters |
+| UI demo | 已增强 | Streamlit 科技感控制台、tabs、validation、artifact 展示 |
+
+当前验证：
+
+- `pytest -q`：全量单测通过。
+- `dal bench run --adapter golden --agent analyze --tag core`：Core golden 10/10。
+- `dal bench run --adapter kaggle --agent analyze --subset demo`：Kaggle-style demo 1/1。
+
+## 2. 基础功能仍不完善的地方
+
+优先补强：
+
+| 优先级 | 缺口 | 为什么重要 | 建议实现 |
+| --- | --- | --- | --- |
+| P0 | Planner 仍偏启发式 | 比赛题变化大，纯规则覆盖有限 | 引入 Plan IR + tool policy，LLM 只产结构化 DAG |
+| P0 | Python/pandas 代码执行还缺少通用路径 | Kaggle/ML 任务常需要特征工程和模型训练 | 加 Python sandbox tool、artifact 化 notebook/script |
+| P0 | Chart/Plotly 生成未系统化 | demo 和分析报告需要图表证据 | 让 anomaly/regression 自动输出图表 |
+| P1 | 多表 schema linking 还弱 | DAB 强调多数据库、表选择、脏 join key | 增强 schema linker、value linker、join candidate ranking |
+| P1 | 交互式澄清缺失 | IDA 类任务需要多轮约束补充 | 加 clarification node 和 question budget |
+| P1 | Kaggle/MLE 训练与提交环节缺失 | 参加比赛需要 metric loop | 加 train/evaluate/submission artifacts |
+| P1 | 统计方法覆盖有限 | 目前只有 OLS 与基础 anomaly | 加 A/B test、cohort、forecast、classification baseline |
+| P2 | UI 还不是完整产品 | 目前是 demo console，不是团队协作平台 | 加 run gallery、benchmark dashboard、case cards |
+
+## 3. 最新研究痛点与本项目优化方向
+
+| 研究/Benchmark | 暴露痛点 | 对 Data-Agent-Lab 的优化 |
+| --- | --- | --- |
+| DataAgentBench | 复杂任务里 FM2 计划错误与 FM4 实现错误占主导；多库、脏 join key、非结构化文本很难 | 保持 PSE + workflow re-execution；下一步做 blind re-execution inspector 与 schema linker |
+| AIRepr | 可复现性和准确率强相关，单次生成不可靠 | 继续强化 artifact-first；让 evaluator、代码、数据 fingerprint 都参与评分 |
+| IDA-Bench / ConDABench | 多轮分析需要澄清、约束追踪、交互式修正 | 加 clarification node、assumption ledger、用户确认分支 |
+| Data Interpreter | 分层 task/action graph 能显著提升复杂数据任务 | 将 plan 从 flat steps 升级为 DAG，并记录每个 action 的输入/输出 contract |
+| MLE-bench | Kaggle-style ML 工程需要训练、验证、submission、metric loop | `examples/kaggle/` 作为离线场；后续接 MLE-bench lite 和 Kaggle API |
+
+参考来源：
+
+- DataAgentBench / DAB: https://arxiv.org/abs/2603.20576
+- AIRepr: https://arxiv.org/abs/2502.16395
+- IDA-Bench: https://arxiv.org/abs/2505.18223
+- MLE-bench: https://arxiv.org/abs/2410.07095
+- OpenAI MLE-bench repo: https://github.com/openai/mle-bench
+
+## 4. 参赛化目标
+
+目标不是先追求“万能聊天”，而是做一个可评测、可复现、能和其他模型组合的 data agent baseline。
+
+参赛路线：
+
+1. **Benchmark baseline**
+   - golden 继续扩到 20+。
+   - Kaggle-style demo 扩到 5 个任务：churn、house price、sales forecasting、fraud, NLP tabular text。
+   - DAB SQLite/DuckDB 子集跑通真实 query。
+
+2. **Model comparison harness**
+   - 同一 task 可用 heuristic、OpenAI planner、其他模型 planner。
+   - 统一输出 pass rate、latency、revision count、validation failures。
+
+3. **ML task loop**
+   - 训练 baseline model。
+   - 自动生成 validation split。
+   - 输出 `submission.csv`、metric.json、feature importance。
+
+4. **Demo story**
+   - Streamlit 首页展示：question -> plan -> SQL/Python -> diagnostics -> benchmark result。
+   - 重点讲“它如何知道自己可能错了”。
+
+## 5. 新增 Kaggle 测试场
+
+本次新增：
+
+```text
+examples/kaggle/
+  README.md
+  customer-churn-risk/
+    task.json
+    data/train.csv
+```
+
+可运行：
+
+```bash
+dal bench list --adapter kaggle --subset demo
+dal bench run --adapter kaggle --agent analyze --subset demo
+```
+
+该任务验证 agent 是否能回答：
+
+> Which customer segment has the highest average churn risk?
+
+当前答案应为 `SMB`。

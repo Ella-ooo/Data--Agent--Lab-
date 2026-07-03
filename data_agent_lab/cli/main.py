@@ -79,14 +79,14 @@ def _build_parser() -> argparse.ArgumentParser:
     bench_sub = bench.add_subparsers(dest="bench_command", required=True)
 
     list_cmd = bench_sub.add_parser("list", help="List benchmark tasks")
-    list_cmd.add_argument("--adapter", default="golden", choices=["golden", "infiagent", "dab"])
+    list_cmd.add_argument("--adapter", default="golden", choices=["golden", "infiagent", "dab", "kaggle"])
     list_cmd.add_argument("--root", type=Path)
     list_cmd.add_argument("--manifest", type=Path)
     list_cmd.add_argument("--subset")
     list_cmd.add_argument("--tag", action="append", default=[])
 
     run_cmd = bench_sub.add_parser("run", help="Run benchmark suite")
-    run_cmd.add_argument("--adapter", default="golden", choices=["golden", "infiagent", "dab"])
+    run_cmd.add_argument("--adapter", default="golden", choices=["golden", "infiagent", "dab", "kaggle"])
     run_cmd.add_argument("--root", type=Path)
     run_cmd.add_argument("--manifest", type=Path)
     run_cmd.add_argument("--subset")
@@ -99,7 +99,7 @@ def _build_parser() -> argparse.ArgumentParser:
     report_cmd.add_argument("report_path", type=Path)
 
     export_cmd = bench_sub.add_parser("export", help="Export submission JSON")
-    export_cmd.add_argument("--adapter", required=True, choices=["golden", "infiagent", "dab"])
+    export_cmd.add_argument("--adapter", required=True, choices=["golden", "infiagent", "dab", "kaggle"])
     export_cmd.add_argument("--run-dir", type=Path, required=True)
     export_cmd.add_argument("--output", type=Path, required=True)
 

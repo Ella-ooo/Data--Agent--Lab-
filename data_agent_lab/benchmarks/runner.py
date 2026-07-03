@@ -57,7 +57,7 @@ class BenchmarkRunner:
                         reason=reason,
                         run_id=run_id,
                         latency_ms=latency_ms,
-                        metadata={"stage": task.stage.value},
+                        metadata={"stage": task.stage.value, **task.metadata},
                     )
                 )
 
