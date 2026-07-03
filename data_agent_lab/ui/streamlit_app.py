@@ -173,6 +173,7 @@ EXAMPLE_DATASETS = {
     "Revenue aggregation": Path("examples/csv_revenue/data"),
     "Multi-table join": Path("examples/multi_table"),
     "Kaggle churn risk": Path("examples/kaggle/customer-churn-risk/data"),
+    "Kaggle churn classification": Path("examples/kaggle/churn-classification/data"),
     "S4 monthly anomaly": Path("tests/golden/monthly_anomaly/data"),
     "S4 grouped anomaly": Path("tests/golden/grouped_anomaly/data"),
     "S4 regression": Path("tests/golden/linear_regression_drivers/data"),
@@ -183,6 +184,7 @@ EXAMPLE_QUESTIONS = {
     "Revenue aggregation": "What was Electronics revenue in 2024-02?",
     "Multi-table join": "What is total order amount by customer name?",
     "Kaggle churn risk": "Train a baseline model to predict churn risk and create a submission file.",
+    "Kaggle churn classification": "Train a classification model to predict churned customers and create a submission file.",
     "S4 monthly anomaly": "Find abnormal revenue changes by month.",
     "S4 grouped anomaly": "Find abnormal revenue changes by month by segment.",
     "S4 regression": "Run regression and explain key drivers of sales.",
@@ -231,7 +233,7 @@ def render_shell() -> None:
         <div class="dal-status-grid">
           <div class="dal-status-card"><span>Core golden</span><strong>10/10</strong></div>
           <div class="dal-status-card"><span>Negative gate</span><strong>1/1</strong></div>
-          <div class="dal-status-card"><span>Benchmark adapters</span><strong>4</strong></div>
+          <div class="dal-status-card"><span>Kaggle demo</span><strong>4/4</strong></div>
           <div class="dal-status-card"><span>Artifacts</span><strong>Report + logs</strong></div>
         </div>
         <div class="dal-workflow">

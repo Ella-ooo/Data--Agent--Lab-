@@ -17,6 +17,14 @@ dal bench run --adapter kaggle --agent analyze --subset demo
 | Scenario | Purpose | Evaluator |
 | --- | --- | --- |
 | `customer-churn-risk` | Grouped ranking over a Kaggle-like churn table | Final answer contains `SMB` |
+| `customer-churn-risk/tasks/ml_baseline.json` | Regression-style risk submission with validation metrics | Final answer contains `submission` |
+| `churn-classification` | Binary classification submission using numeric + categorical features | Final answer contains `submission` |
+| `churn-classification/tasks/submission.json` | Probability submission variant for classification | Final answer contains `submission` |
+
+The ML path writes `submission.csv`, `ml_metrics.json`, `feature_importance.csv`,
+standard figures, and a Python sandbox log. If `scikit-learn` is available, the
+agent uses a tabular pipeline; otherwise it falls back to a deterministic numeric
+baseline.
 
 ## Extension Path
 

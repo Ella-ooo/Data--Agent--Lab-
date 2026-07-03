@@ -20,6 +20,7 @@ GROUPED_ANOMALY_DATA = ROOT / "tests/golden/grouped_anomaly/data"
 REGRESSION_DATA = ROOT / "tests/golden/linear_regression_drivers/data"
 DIRTY_JOIN_DATA = ROOT / "tests/golden/dirty_join_normalized/data"
 KAGGLE_CHURN_DATA = ROOT / "examples/kaggle/customer-churn-risk/data"
+KAGGLE_CLASSIFICATION_DATA = ROOT / "examples/kaggle/churn-classification/data"
 
 
 def test_profile_csv_folder():
@@ -215,6 +216,33 @@ def test_analyze_kaggle_churn_baseline_submission():
     assert artifacts["python_sandbox_log"]["exists"] is True
     assert artifacts["figure_manifest"]["exists"] is True
     assert (result.run_root / "outputs/figures/ml_predictions.png").exists()
+
+
+def test_analyze_kaggle_binary_classification_submission():
+    result = analyze(
+        "Train a classification model to predict churned customers and create a submission file.",
+        KAGGLE_CLASSIFICATION_DATA,
+    )
+    assert result.status == "completed"
+    assert result.plan["task_type"] == "ml_baseline"
+    assert result.plan["ml"]["target"] == "churned"
+    assert result.plan["ml"]["problem_type"] == "binary_classification"
+    assert "submission" in result.answer.lower()
+
+    metrics = json.loads((result.run_root / "outputs/ml_metrics.json").read_text(encoding="utf-8"))
+    assert metrics["engine"] == "sklearn_pipeline"
+    assert metrics["problem_type"] == "binary_classification"
+    assert metrics["submission_rows"] == 12
+    assert metrics["accuracy"] is not None
+    assert "plan" in metrics["categorical_features"]
+    assert "region" in metrics["categorical_features"]
+
+    submission = (result.run_root / "outputs/submission.csv").read_text(encoding="utf-8")
+    assert "customer_id,predicted_churned" in submission
+    validation = json.loads((result.run_root / "validation/validation_log.json").read_text(encoding="utf-8"))
+    range_checks = [check for check in validation["checks"] if check["name"] == "ml_prediction_range"]
+    assert range_checks
+    assert range_checks[-1]["passed"] is True
 
 
 def test_analyze_dirty_join_uses_normalized_key():

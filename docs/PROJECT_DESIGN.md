@@ -1,10 +1,18 @@
 # Data-Agent-Lab Project Design
 
-Version: 1.2
+Version: 1.3
 Date: 2026-07-03
-Status: Core/S4/S5 implemented; Python sandbox, standard figures, Plan DAG/tool policy, schema-linking diagnostics, and Kaggle-style ML baseline integrated.
+Status: Core/S4/S5 implemented; Python sandbox, standard figures, Plan DAG/tool policy, schema-linking diagnostics, and Kaggle-style sklearn ML baseline integrated.
 
 ## Changelog
+
+### 1.3 (2026-07-03)
+
+- Upgraded the Kaggle ML baseline from a numeric correlation baseline to an optional sklearn tabular pipeline.
+- Added automatic `binary_classification` / `regression` detection, probability submissions for classification, and continuous predictions for regression.
+- Added numeric + categorical feature handling, holdout validation metrics, model-coefficient feature importance, and deterministic fallback.
+- Added `examples/kaggle/churn-classification/` as a binary classification competition fixture.
+- Expanded the Kaggle-style demo to 4/4.
 
 ### 1.2 (2026-07-03)
 

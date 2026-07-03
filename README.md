@@ -54,6 +54,9 @@ pip install -e ".[dev]"
 # 可选 UI | Optional UI
 pip install -e ".[ui]"
 
+# 可选 ML baseline | Optional ML baseline
+pip install -e ".[ml]"
+
 # 可选 LangGraph 编排 | Optional LangGraph orchestration
 pip install -e ".[graph]"
 ```
@@ -123,7 +126,7 @@ docs/               # 设计文档 | design docs
 
 ## 状态 | Status
 
-Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（10/10 pass）、broken-join negative benchmark（1/1 pass）与 Kaggle-style demo（2/2 pass）。LLM Planner 与 LangGraph orchestration 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE、claim inspection 和 validation gate；graph 模式会导出 orchestration trace。每个节点会写 checkpoint，历史 run 可 inspect / replay-resume。异常检测会输出 rolling baseline、z-score、percent-change、grouped anomaly diagnostics；回归任务会输出 R²、p-value、缺失行、样本量和 VIF 共线性诊断；Kaggle-style ML baseline 会输出 `submission.csv`、`ml_metrics.json`、`feature_importance.csv`、validation split metrics、standard figures 和 Python sandbox log。
+Core MVP + S4 analytics + S5 Streamlit workbench 已实现，无需 LLM API 即可跑通 golden benchmark（10/10 pass）、broken-join negative benchmark（1/1 pass）与 Kaggle-style demo（4/4 pass）。LLM Planner 与 LangGraph orchestration 已作为可选能力接入：模型只产出 JSON plan，系统仍会做 profile grounding、PSE、claim inspection 和 validation gate；graph 模式会导出 orchestration trace。每个节点会写 checkpoint，历史 run 可 inspect / replay-resume。异常检测会输出 rolling baseline、z-score、percent-change、grouped anomaly diagnostics；回归任务会输出 R²、p-value、缺失行、样本量和 VIF 共线性诊断；Kaggle-style ML baseline 使用 sklearn tabular pipeline（数值+类别特征，自动分类/回归，失败回退轻量 baseline），输出 `submission.csv`、`ml_metrics.json`、`feature_importance.csv`、validation split metrics、standard figures 和 Python sandbox log。
 
 Stretch remaining：完整 DAB 多库支持、更多统计诊断、human-in-the-loop。
 

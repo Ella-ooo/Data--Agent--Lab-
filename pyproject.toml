@@ -15,10 +15,11 @@ dependencies = [
 ]
 
 [project.optional-dependencies]
-dev = ["pytest>=8.0"]
+dev = ["pytest>=8.0", "scikit-learn>=1.4"]
 ui = ["streamlit>=1.32"]
 llm = ["openai>=1.0.0"]
 graph = ["langgraph>=0.2.0"]
+ml = ["scikit-learn>=1.4"]
 
 [project.scripts]
 dal = "data_agent_lab.cli.main:main"

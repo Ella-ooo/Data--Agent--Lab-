@@ -1,0 +1,13 @@
+customer_id,plan,region,tenure_months,monthly_charges,support_tickets,late_payments,churned
+C001,basic,north,4,31,5,2,1
+C002,premium,east,24,82,1,0,0
+C003,basic,west,7,35,4,1,1
+C004,standard,north,14,52,2,0,0
+C005,premium,south,36,91,0,0,0
+C006,basic,south,5,29,6,3,1
+C007,standard,east,18,58,1,0,0
+C008,basic,north,3,33,7,2,1
+C009,premium,west,28,88,1,0,0
+C010,standard,south,9,49,3,1,1
+C011,premium,north,40,95,0,0,0
+C012,standard,west,22,61,2,0,0

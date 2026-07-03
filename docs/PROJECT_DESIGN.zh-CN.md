@@ -1,10 +1,18 @@
 # Data-Agent-Lab 项目设计
 
-版本：1.2
+版本：1.3
 日期：2026-07-03
-状态：Core/S4/S5 已实现；Python sandbox、标准图表、Plan DAG/tool policy、schema linking diagnostics、Kaggle-style ML baseline 均已接入。
+状态：Core/S4/S5 已实现；Python sandbox、标准图表、Plan DAG/tool policy、schema linking diagnostics、Kaggle-style sklearn ML baseline 均已接入。
 
 ## 版本变更
+
+### 1.3（2026-07-03）
+
+- Kaggle ML baseline 从相关性数值 baseline 升级为可选 sklearn tabular pipeline。
+- 自动识别 `binary_classification` / `regression`，分类输出概率提交，回归输出连续预测。
+- 支持数值 + 类别特征、holdout validation metrics、feature importance 与 deterministic fallback。
+- 新增 `examples/kaggle/churn-classification/` 二分类比赛样例。
+- Kaggle-style demo 扩展为 4/4。
 
 ### 1.2（2026-07-03）
 

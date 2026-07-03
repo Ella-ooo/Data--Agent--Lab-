@@ -20,7 +20,7 @@
 | 编排 | 已实现 | sync pipeline + 可选 LangGraph graph mode |
 | 复现 | 已实现 | run artifacts、ledger、checkpoints、resume |
 | Benchmark | 已实现 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters |
-| Kaggle ML baseline | 已实现基础版 | 生成 `submission.csv`、`ml_metrics.json`、`feature_importance.csv` |
+| Kaggle ML baseline | 已增强 | sklearn tabular pipeline，自动分类/回归，生成 `submission.csv`、`ml_metrics.json`、`feature_importance.csv` |
 | Python/pandas sandbox | 已实现基础版 | 限制 import，记录 stdout/stderr/namespace summary |
 | 标准图表 artifacts | 已实现基础版 | anomaly / regression / ML baseline 自动写 `outputs/figures/` |
 | Plan DAG + tool policy | 已实现基础版 | flat steps 自动转换 DAG，并校验每个节点的工具策略 |
@@ -31,7 +31,7 @@
 
 - `pytest -q`：全量单测通过。
 - `dal bench run --adapter golden --agent analyze --tag core`：Core golden 10/10。
-- `dal bench run --adapter kaggle --agent analyze --subset demo`：Kaggle-style demo 2/2。
+- `dal bench run --adapter kaggle --agent analyze --subset demo`：Kaggle-style demo 4/4。
 
 ## 2. 基础功能仍不完善的地方
 
@@ -44,7 +44,7 @@
 | P0 | 图表生成还需要更强表达 | demo 和分析报告需要图表证据 | 已加 matplotlib artifacts；下一步加 Plotly 交互图与图表选择策略 |
 | P1 | 多表 schema linking 仍需增强 | DAB 强调多数据库、表选择、脏 join key | 已加 join candidate ranking；下一步加 value overlap、sample matching、LLM schema linker |
 | P1 | 交互式澄清缺失 | IDA 类任务需要多轮约束补充 | 加 clarification node 和 question budget |
-| P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已加 validation split、submission、metrics；下一步接 sklearn/LightGBM/真实 Kaggle API |
+| P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已接 sklearn tabular baseline；下一步接 LightGBM、真实 Kaggle API、leaderboard-style scoring |
 | P1 | 统计方法覆盖有限 | 目前只有 OLS 与基础 anomaly | 加 A/B test、cohort、forecast、classification baseline |
 | P2 | UI 还不是完整产品 | 目前是 demo console，不是团队协作平台 | 加 run gallery、benchmark dashboard、case cards |
 
@@ -82,9 +82,10 @@
    - 统一输出 pass rate、latency、revision count、validation failures。
 
 3. **ML task loop**
-   - 训练 baseline model。
+   - 训练 sklearn baseline model。
    - 自动生成 validation split。
    - 输出 `submission.csv`、metric.json、feature importance。
+   - 后续增加 LightGBM/AutoML 候选、metric-driven retry 与 Kaggle API 提交。
 
 4. **Demo story**
    - Streamlit 首页展示：question -> plan -> SQL/Python -> diagnostics -> benchmark result。
@@ -101,6 +102,10 @@ examples/kaggle/
     task.json
     tasks/ml_baseline.json
     data/train.csv
+  churn-classification/
+    task.json
+    tasks/submission.json
+    data/train.csv
 ```
 
 可运行：
@@ -116,7 +121,7 @@ dal bench run --adapter kaggle --agent analyze --subset demo
 
 当前答案应为 `SMB`。
 
-同时新增 baseline submission 任务：
+同时新增 baseline submission 与二分类任务：
 
 > Train a baseline model to predict churn risk and create a submission file.
 
@@ -125,3 +130,5 @@ dal bench run --adapter kaggle --agent analyze --subset demo
 - `outputs/submission.csv`
 - `outputs/ml_metrics.json`
 - `outputs/feature_importance.csv`
+
+二分类样例会自动识别 `churned` 为 binary classification，使用数值 + 类别特征训练 sklearn pipeline，并输出 `predicted_churned` 概率列。

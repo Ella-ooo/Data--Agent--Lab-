@@ -84,7 +84,8 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
         cfg = plan.get("ml", {})
         target = cfg.get("target", "target")
         pred_col = f"predicted_{target}"
-        return f"Baseline submission generated ({pred_col}={row.get(pred_col)}, rows={len(preview)} previewed)"
+        problem_type = cfg.get("problem_type", "tabular")
+        return f"Baseline submission generated ({problem_type}, {pred_col}={row.get(pred_col)}, rows={len(preview)} previewed)"
     row = preview[0]
     if len(row) == 1:
         return str(next(iter(row.values())))
@@ -281,7 +282,7 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
                     f"TARGET = {cfg.get('target')!r}\n"
                     f"ID_COLUMN = {cfg.get('id_column')!r}\n"
                     f"FEATURES = {cfg.get('features', [])!r}\n"
-                    "STRATEGY = 'correlation_weighted_numeric'\n"
+                    "STRATEGY = 'sklearn_pipeline_with_numeric_fallback'\n"
                 ),
             )
             ml_result = run_tabular_baseline(
@@ -298,6 +299,8 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
                 revision += 1
                 ctx.revision_count = revision
                 continue
+            state.plan.setdefault("ml", {})["problem_type"] = ml_result.metrics.get("problem_type")
+            state.plan.setdefault("ml", {})["engine"] = ml_result.metrics.get("engine")
             if ml_result.output_csv:
                 ctx.path("outputs/result.csv").write_text(
                     ml_result.output_csv.read_text(encoding="utf-8"),

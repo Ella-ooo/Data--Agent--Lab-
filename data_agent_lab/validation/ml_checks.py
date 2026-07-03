@@ -18,6 +18,7 @@ def validate_ml_baseline(
     n_used = int(metrics.get("n_used") or 0)
     feature_count = int(metrics.get("feature_count") or 0)
     submission_rows = int(metrics.get("submission_rows") or 0)
+    problem_type = str(metrics.get("problem_type") or "unknown")
 
     checks.append(
         ValidationCheck(
@@ -33,8 +34,13 @@ def validate_ml_baseline(
             "ml_features_present",
             Severity.WARNING if feature_count == 0 else Severity.INFO,
             feature_count > 0,
-            f"ML baseline used {feature_count} numeric features",
-            {"features": metrics.get("features", [])},
+            f"ML baseline used {feature_count} tabular features",
+            {
+                "features": metrics.get("features", []),
+                "numeric_features": metrics.get("numeric_features", []),
+                "categorical_features": metrics.get("categorical_features", []),
+                "engine": metrics.get("engine"),
+            },
         )
     )
     checks.append(
@@ -57,7 +63,8 @@ def validate_ml_baseline(
         )
     )
     validation_rows = int(metrics.get("validation_rows") or 0)
-    metric_ok = metrics.get("mae") is not None or metrics.get("validation_strategy", "").startswith("skipped")
+    metric_names = ("mae", "rmse", "accuracy", "roc_auc", "log_loss", "r2")
+    metric_ok = any(metrics.get(name) is not None for name in metric_names) or metrics.get("validation_strategy", "").startswith("skipped")
     checks.append(
         ValidationCheck(
             "ml_validation_metric",
@@ -69,10 +76,19 @@ def validate_ml_baseline(
                 "validation_rows": validation_rows,
                 "mae": metrics.get("mae"),
                 "rmse": metrics.get("rmse"),
+                "accuracy": metrics.get("accuracy"),
+                "roc_auc": metrics.get("roc_auc"),
+                "log_loss": metrics.get("log_loss"),
+                "r2": metrics.get("r2"),
+                "problem_type": problem_type,
             },
         )
     )
     pred_cols = [col for row in rows for col in row if str(col).startswith("predicted_")]
+    bounded_required = bool(metrics.get("bounded_prediction")) or problem_type == "binary_classification" or any(
+        term in str(metrics.get("target", "")).lower()
+        for term in ("risk", "prob", "rate", "score")
+    )
     range_ok = True
     for row in rows:
         for col, value in row.items():
@@ -85,13 +101,23 @@ def validate_ml_baseline(
                 continue
             if numeric < 0 or numeric > 1:
                 range_ok = False
+    passed = range_ok if bounded_required else bool(pred_cols)
     checks.append(
         ValidationCheck(
             "ml_prediction_range",
-            Severity.WARNING if not range_ok else Severity.INFO,
-            range_ok,
-            "Predictions are bounded to [0, 1]" if range_ok else "Predictions outside [0, 1] detected",
-            {"prediction_columns": sorted(set(pred_cols))},
+            Severity.WARNING if not passed else Severity.INFO,
+            passed,
+            "Predictions are bounded to [0, 1]"
+            if bounded_required and range_ok
+            else "Prediction columns are numeric"
+            if passed
+            else "Predictions outside expected range detected",
+            {
+                "prediction_columns": sorted(set(pred_cols)),
+                "bounded_required": bounded_required,
+                "prediction_min": metrics.get("prediction_min"),
+                "prediction_max": metrics.get("prediction_max"),
+            },
         )
     )
     return checks

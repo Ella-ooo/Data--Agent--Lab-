@@ -83,6 +83,64 @@ def _find_id_column(table: TableProfile) -> str | None:
     return None
 
 
+def _find_ml_target_column(question: str, table: TableProfile) -> str | None:
+    q = question.lower()
+    exact_target_names = {
+        "target",
+        "label",
+        "y",
+        "churned",
+        "is_churned",
+        "converted",
+        "defaulted",
+    }
+    substring_terms = (
+        "churn_risk",
+        "churn",
+        "risk",
+        "probability",
+        "default",
+        "fraud",
+        "outcome",
+        "class",
+        "score",
+        "price",
+        "sales",
+        "demand",
+    )
+    for col in table.columns:
+        name = col.name.lower()
+        if name in {"id", "row_id"} or name.endswith("_id"):
+            continue
+        if name in exact_target_names and (_is_numeric_dtype(col.dtype) or "BOOL" in col.dtype.upper()):
+            return col.name
+    for col in table.columns:
+        name = col.name.lower()
+        if name in {"id", "row_id"} or name.endswith("_id"):
+            continue
+        if any(term in name for term in substring_terms) and (_is_numeric_dtype(col.dtype) or "BOOL" in col.dtype.upper()):
+            return col.name
+    for col in table.columns:
+        name = col.name.lower()
+        name_as_words = name.replace("_", " ").replace("-", " ")
+        if (name in q or name_as_words in q) and (_is_numeric_dtype(col.dtype) or "BOOL" in col.dtype.upper()):
+            return col.name
+    return None
+
+
+def _ml_feature_columns(table: TableProfile, *, target_col: str, id_col: str | None) -> list[str]:
+    features: list[str] = []
+    for col in table.columns:
+        if col.name in {target_col, id_col} or col.is_unstructured_text:
+            continue
+        if _is_numeric_dtype(col.dtype) or "BOOL" in col.dtype.upper():
+            features.append(col.name)
+            continue
+        if col.unique_count <= max(1, int(table.row_count * 0.8)):
+            features.append(col.name)
+    return features
+
+
 def _requested_anomaly_group(
     question: str,
     table: TableProfile,
@@ -211,15 +269,10 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
     risk_col = _find_column(table, ("churn_risk", "risk", "probability", "score"))
 
     if any(k in q for k in ("train", "model", "predict", "prediction", "submission", "baseline")):
-        target_col = risk_col or _find_column(table, ("target", "label", "y"))
+        target_col = _find_ml_target_column(question, table) or risk_col
         if target_col:
             id_col = _find_id_column(table)
-            features = [
-                c.name
-                for c in table.columns
-                if c.name not in {target_col, id_col}
-                and c.numeric_mean is not None
-            ]
+            features = _ml_feature_columns(table, target_col=target_col, id_col=id_col)
             return {
                 "version": 1,
                 "task_type": "ml_baseline",
@@ -228,14 +281,19 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
                 "aggregation_grain": "row",
                 "required_operations": ["fit_baseline_model", "predict", "write_submission"],
                 "steps": [
-                    {"op": "fit_baseline_model", "target": target_col, "features": features, "strategy": "correlation_weighted_numeric"},
+                    {"op": "fit_baseline_model", "target": target_col, "features": features, "strategy": "sklearn_pipeline_with_numeric_fallback"},
                     {"op": "predict", "target": target_col},
                     {"op": "write_submission", "format": "csv"},
                 ],
                 "expected_result_columns": ([id_col] if id_col else ["row_id"]) + [f"predicted_{target_col}"],
                 "expect_nonempty": True,
                 "uses_limit": False,
-                "ml": {"target": target_col, "id_column": id_col, "features": features, "metric": "offline_baseline"},
+                "ml": {
+                    "target": target_col,
+                    "id_column": id_col,
+                    "features": features,
+                    "metric": "offline_holdout",
+                },
             }
 
     if any(k in q for k in ("abnormal", "anomaly", "anomalous", "unusual")) and metric_col and month_col:

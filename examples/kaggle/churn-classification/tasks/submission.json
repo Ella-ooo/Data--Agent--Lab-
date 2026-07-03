@@ -1,0 +1,17 @@
+{
+  "task_id": "kaggle/churn_classification_probability_submission",
+  "competition": "churn-classification",
+  "question": "Build a baseline model for churned and output prediction probabilities for submission.",
+  "data_paths": ["data/train.csv"],
+  "tags": ["kaggle", "classification", "probability", "submission", "sklearn"],
+  "subset": "demo",
+  "metric": "offline holdout roc_auc",
+  "submission_format": {
+    "type": "csv",
+    "expected_columns": ["customer_id", "predicted_churned"]
+  },
+  "evaluator": {
+    "type": "contains",
+    "expected": "submission"
+  }
+}
