@@ -100,6 +100,7 @@ def test_kaggle_adapter_lists_offline_examples():
     tasks = adapter.list_tasks(subset="demo")
     ids = {task.task_id for task in tasks}
     assert "kaggle/customer_churn_highest_risk_segment" in ids
+    assert "kaggle/customer_churn_baseline_submission" in ids
     task = [t for t in tasks if t.task_id == "kaggle/customer_churn_highest_risk_segment"][0]
     assert task.metadata["competition"] == "customer-churn-risk"
     assert adapter.evaluate(task, "SMB has the highest average churn risk") == (

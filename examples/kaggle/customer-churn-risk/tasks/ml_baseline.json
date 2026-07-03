@@ -1,0 +1,17 @@
+{
+  "task_id": "kaggle/customer_churn_baseline_submission",
+  "competition": "customer-churn-risk",
+  "question": "Train a baseline model to predict churn risk and create a submission file.",
+  "data_paths": ["data/train.csv"],
+  "tags": ["kaggle", "classification", "ml-baseline", "submission"],
+  "subset": "demo",
+  "metric": "offline baseline submission",
+  "submission_format": {
+    "type": "csv",
+    "expected_columns": ["customer_id", "predicted_churn_risk"]
+  },
+  "evaluator": {
+    "type": "contains",
+    "expected": "submission"
+  }
+}

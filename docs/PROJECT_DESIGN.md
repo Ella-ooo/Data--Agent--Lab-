@@ -1,10 +1,17 @@
 # Data-Agent-Lab Project Design
 
-Version: 1.0
+Version: 1.1
 Date: 2026-07-03
-Status: Core/S4/S5 implemented; Kaggle-style sandbox, optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
+Status: Core/S4/S5 implemented; Kaggle-style ML baseline, optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
 
 ## Changelog
+
+### 1.1 (2026-07-03)
+
+- Added Kaggle-style ML baseline loop with `submission.csv`, `ml_metrics.json`, and `feature_importance.csv`.
+- Added `ml_baseline` plan task type and `fit_baseline_model` / `predict` / `write_submission` operations.
+- Added ML baseline validation checks for training rows, feature count, submission rows, artifact presence, and prediction range.
+- Expanded the Kaggle-style demo to 2/2.
 
 ### 1.0 (2026-07-03)
 

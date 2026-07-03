@@ -18,12 +18,14 @@ from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
 from data_agent_lab.reporting.markdown import render_report
 from data_agent_lab.runtime.artifacts import RunContext
+from data_agent_lab.tools.ml import run_tabular_baseline
 from data_agent_lab.tools.sql import execute_sql
 from data_agent_lab.tools.stats import run_linear_regression
 from data_agent_lab.validation.anomaly_checks import build_anomaly_diagnostics, validate_anomaly_diagnostics
 from data_agent_lab.validation.claim_checks import claim_validation, workflow_reexecution_check
 from data_agent_lab.validation.data_checks import validate_dataset, validate_join_loss, validate_plan_to_code, validate_query_result
 from data_agent_lab.validation.evaluator_writer import write_evaluator
+from data_agent_lab.validation.ml_checks import validate_ml_baseline
 from data_agent_lab.validation.plan_semantics import verify_plan_semantics
 from data_agent_lab.validation.stats_checks import validate_regression_diagnostics
 from data_agent_lab.validation.types import Severity, ValidationCheck, checks_to_log, worst_severity
@@ -74,6 +76,12 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
             f"rolling_mean={row.get('rolling_mean')}, z_score={row.get('z_score')}, "
             f"anomaly_score={row.get('anomaly_score')})"
         )
+    if plan.get("task_type") == "ml_baseline":
+        row = preview[0]
+        cfg = plan.get("ml", {})
+        target = cfg.get("target", "target")
+        pred_col = f"predicted_{target}"
+        return f"Baseline submission generated ({pred_col}={row.get(pred_col)}, rows={len(preview)} previewed)"
     row = preview[0]
     if len(row) == 1:
         return str(next(iter(row.values())))
@@ -254,6 +262,44 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
             ctx.write_json("outputs/regression_diagnostics.json", reg_result.diagnostics)
             state.all_checks.extend(validate_regression_diagnostics(reg_result.diagnostics, reg_result.preview))
             state.result_preview = reg_result.preview
+            break
+
+        if state.plan.get("task_type") == "ml_baseline":
+            cfg = state.plan.get("ml", {})
+            state.sql = f"-- pandas tabular baseline on {state.plan['tables'][0]}"
+            ctx.write_text("code/queries.sql", state.sql + "\n")
+            ctx.write_text(
+                "code/model.py",
+                (
+                    "# Reproducible baseline model plan\n"
+                    f"TABLE = {state.plan['tables'][0]!r}\n"
+                    f"TARGET = {cfg.get('target')!r}\n"
+                    f"ID_COLUMN = {cfg.get('id_column')!r}\n"
+                    f"FEATURES = {cfg.get('features', [])!r}\n"
+                    "STRATEGY = 'correlation_weighted_numeric'\n"
+                ),
+            )
+            ml_result = run_tabular_baseline(
+                conn,
+                table=state.plan["tables"][0],
+                target=cfg.get("target"),
+                id_col=cfg.get("id_column"),
+                output_csv=ctx.path("outputs/submission.csv"),
+                metrics_json=ctx.path("outputs/ml_metrics.json"),
+                feature_importance_csv=ctx.path("outputs/feature_importance.csv"),
+            )
+            if ml_result.error:
+                state.exec_error = ml_result.error
+                revision += 1
+                ctx.revision_count = revision
+                continue
+            if ml_result.output_csv:
+                ctx.path("outputs/result.csv").write_text(
+                    ml_result.output_csv.read_text(encoding="utf-8"),
+                    encoding="utf-8",
+                )
+            state.all_checks.extend(validate_ml_baseline(ml_result.metrics, ml_result.preview, output_csv=ml_result.output_csv))
+            state.result_preview = ml_result.preview
             break
 
         state.sql = build_sql(state.plan)

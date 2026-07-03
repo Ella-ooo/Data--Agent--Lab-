@@ -75,6 +75,14 @@ def _is_numeric_dtype(dtype: str) -> bool:
     return any(k in dtype.upper() for k in ("INT", "DOUBLE", "FLOAT", "DECIMAL", "NUMERIC", "BIGINT"))
 
 
+def _find_id_column(table: TableProfile) -> str | None:
+    for col in table.columns:
+        name = col.name.lower()
+        if name == "id" or name.endswith("_id") or name in {"customer_id", "row_id"}:
+            return col.name
+    return None
+
+
 def _requested_anomaly_group(
     question: str,
     table: TableProfile,
@@ -200,6 +208,35 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
     filters = _parse_filters(question, table)
     requested_year = _parse_year(question)
     text_year_col = _find_text_year_column(table)
+    risk_col = _find_column(table, ("churn_risk", "risk", "probability", "score"))
+
+    if any(k in q for k in ("train", "model", "predict", "prediction", "submission", "baseline")):
+        target_col = risk_col or _find_column(table, ("target", "label", "y"))
+        if target_col:
+            id_col = _find_id_column(table)
+            features = [
+                c.name
+                for c in table.columns
+                if c.name not in {target_col, id_col}
+                and c.numeric_mean is not None
+            ]
+            return {
+                "version": 1,
+                "task_type": "ml_baseline",
+                "tables": [table_name],
+                "columns": [target_col] + ([id_col] if id_col else []) + features,
+                "aggregation_grain": "row",
+                "required_operations": ["fit_baseline_model", "predict", "write_submission"],
+                "steps": [
+                    {"op": "fit_baseline_model", "target": target_col, "features": features, "strategy": "correlation_weighted_numeric"},
+                    {"op": "predict", "target": target_col},
+                    {"op": "write_submission", "format": "csv"},
+                ],
+                "expected_result_columns": ([id_col] if id_col else ["row_id"]) + [f"predicted_{target_col}"],
+                "expect_nonempty": True,
+                "uses_limit": False,
+                "ml": {"target": target_col, "id_column": id_col, "features": features, "metric": "offline_baseline"},
+            }
 
     if any(k in q for k in ("abnormal", "anomaly", "anomalous", "unusual")) and metric_col and month_col:
         group_col = _requested_anomaly_group(question, table, excluded={month_col, metric_col})
@@ -266,7 +303,6 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
             "regression": {"target": target_col, "features": features},
         }
 
-    risk_col = _find_column(table, ("churn_risk", "risk", "probability", "score"))
     if any(k in q for k in ("highest", "top", "largest", "most")) and any(k in q for k in ("risk", "score")) and risk_col:
         group_col = _requested_anomaly_group(question, table, excluded={risk_col})
         if group_col:

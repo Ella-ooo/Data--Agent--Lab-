@@ -34,36 +34,49 @@ class KaggleBenchmarkAdapter:
         for competition_dir in sorted(self.root.iterdir()):
             if not competition_dir.is_dir():
                 continue
-            task_file = competition_dir / "task.json"
-            if not task_file.exists():
-                continue
-
-            spec = load_json(task_file)
-            if subset and spec.get("subset") != subset and competition_dir.name != subset:
-                continue
-            task_tags = frozenset(spec.get("tags", ["kaggle"]))
-            if tags and not tags.intersection(task_tags):
-                continue
-
-            data_paths = tuple(str((competition_dir / rel).resolve()) for rel in spec.get("data_paths", []))
-            tasks.append(
-                BenchmarkTask(
-                    task_id=spec.get("task_id", competition_dir.name),
-                    question=spec["question"],
-                    data_paths=data_paths,
-                    stage=self.stage,
-                    tags=task_tags,
-                    metadata={
-                        "adapter": self.name,
-                        "competition": spec.get("competition", competition_dir.name),
-                        "subset": spec.get("subset"),
-                        "metric": spec.get("metric"),
-                        "submission_format": spec.get("submission_format"),
-                        "evaluator": spec.get("evaluator", {}),
-                    },
-                )
-            )
+            task_files = []
+            if (competition_dir / "task.json").exists():
+                task_files.append(competition_dir / "task.json")
+            task_files.extend(sorted((competition_dir / "tasks").glob("*.json")))
+            for task_file in task_files:
+                spec = load_json(task_file)
+                task = self._task_from_spec(competition_dir, task_file, spec, tags=tags, subset=subset)
+                if task:
+                    tasks.append(task)
         return tasks
+
+    def _task_from_spec(
+        self,
+        competition_dir: Path,
+        task_file: Path,
+        spec: dict,
+        *,
+        tags: set[str] | None,
+        subset: str | None,
+    ) -> BenchmarkTask | None:
+        if subset and spec.get("subset") != subset and competition_dir.name != subset:
+            return None
+        task_tags = frozenset(spec.get("tags", ["kaggle"]))
+        if tags and not tags.intersection(task_tags):
+            return None
+
+        data_paths = tuple(str((competition_dir / rel).resolve()) for rel in spec.get("data_paths", []))
+        return BenchmarkTask(
+            task_id=spec.get("task_id", competition_dir.name),
+            question=spec["question"],
+            data_paths=data_paths,
+            stage=self.stage,
+            tags=task_tags,
+            metadata={
+                "adapter": self.name,
+                "competition": spec.get("competition", competition_dir.name),
+                "subset": spec.get("subset"),
+                "metric": spec.get("metric"),
+                "submission_format": spec.get("submission_format"),
+                "evaluator": spec.get("evaluator", {}),
+                "task_file": str(task_file.resolve()),
+            },
+        )
 
     def evaluate(self, task: BenchmarkTask, answer: str) -> tuple[bool, str]:
         return evaluate_spec(task.metadata.get("evaluator", {}), answer)

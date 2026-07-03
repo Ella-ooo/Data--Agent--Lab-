@@ -182,7 +182,7 @@ EXAMPLE_DATASETS = {
 EXAMPLE_QUESTIONS = {
     "Revenue aggregation": "What was Electronics revenue in 2024-02?",
     "Multi-table join": "What is total order amount by customer name?",
-    "Kaggle churn risk": "Which customer segment has the highest average churn risk?",
+    "Kaggle churn risk": "Train a baseline model to predict churn risk and create a submission file.",
     "S4 monthly anomaly": "Find abnormal revenue changes by month.",
     "S4 grouped anomaly": "Find abnormal revenue changes by month by segment.",
     "S4 regression": "Run regression and explain key drivers of sales.",

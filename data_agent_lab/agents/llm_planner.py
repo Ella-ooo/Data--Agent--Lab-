@@ -168,6 +168,9 @@ def validate_llm_plan(plan: dict[str, Any], profile: DataProfile) -> list[Valida
             "window",
             "extract_field",
             "fit_regression",
+            "fit_baseline_model",
+            "predict",
+            "write_submission",
         }
     )
     checks.append(

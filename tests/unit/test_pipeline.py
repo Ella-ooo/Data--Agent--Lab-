@@ -187,6 +187,27 @@ def test_analyze_kaggle_churn_highest_risk_segment():
     assert "SMB" in result.answer
 
 
+def test_analyze_kaggle_churn_baseline_submission():
+    result = analyze("Train a baseline model to predict churn risk and create a submission file.", KAGGLE_CHURN_DATA)
+    assert result.status == "completed"
+    assert result.plan["task_type"] == "ml_baseline"
+    assert "submission" in result.answer.lower()
+    assert (result.run_root / "outputs/submission.csv").exists()
+    assert (result.run_root / "outputs/ml_metrics.json").exists()
+    assert (result.run_root / "outputs/feature_importance.csv").exists()
+
+    metrics = json.loads((result.run_root / "outputs/ml_metrics.json").read_text(encoding="utf-8"))
+    assert metrics["target"] == "churn_risk"
+    assert metrics["submission_rows"] == 10
+    validation = json.loads((result.run_root / "validation/validation_log.json").read_text(encoding="utf-8"))
+    check_names = {check["name"] for check in validation["checks"]}
+    assert "ml_submission_artifact" in check_names
+    manifest = json.loads((result.run_root / "artifact_manifest.json").read_text(encoding="utf-8"))
+    artifacts = {item["name"]: item for item in manifest["artifacts"]}
+    assert artifacts["submission_csv"]["exists"] is True
+    assert artifacts["ml_metrics"]["exists"] is True
+
+
 def test_analyze_dirty_join_uses_normalized_key():
     result = analyze("What is total order amount by customer name?", DIRTY_JOIN_DATA)
     assert result.status == "completed"

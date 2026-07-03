@@ -61,6 +61,19 @@ def render_report(
             ]
         )
 
+    if plan.get("task_type") == "ml_baseline":
+        cfg = plan.get("ml", {})
+        lines.extend(
+            [
+                "",
+                "## ML Baseline",
+                f"- Target: `{cfg.get('target')}`",
+                f"- ID column: `{cfg.get('id_column')}`",
+                f"- Features: {', '.join(cfg.get('features', [])) or '_none_'}",
+                "- Artifacts: `outputs/submission.csv`, `outputs/ml_metrics.json`, `outputs/feature_importance.csv`",
+            ]
+        )
+
     lines.extend(["", "## Validation Summary", f"- Worst severity: `{validation_log.get('worst_severity')}`"])
     for check in validation_log.get("checks", []):
         status = "pass" if check.get("passed") else "FAIL"

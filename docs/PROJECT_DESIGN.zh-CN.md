@@ -1,10 +1,17 @@
 # Data-Agent-Lab 项目设计
 
-版本：1.0
+版本：1.1
 日期：2026-07-03
-状态：Core/S4/S5 已实现；Kaggle-style 测试场、可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
+状态：Core/S4/S5 已实现；Kaggle-style ML baseline、可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
 
 ## 版本变更
+
+### 1.1（2026-07-03）
+
+- 新增 Kaggle-style ML baseline loop，输出 `submission.csv`、`ml_metrics.json`、`feature_importance.csv`。
+- 新增 `ml_baseline` plan task type 与 `fit_baseline_model` / `predict` / `write_submission` 操作。
+- 新增 ML baseline validation checks：训练行数、特征数量、submission 行数、artifact、预测范围。
+- Kaggle-style demo 扩展为 2/2。
 
 ### 1.0（2026-07-03）
 

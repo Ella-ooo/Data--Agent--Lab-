@@ -20,13 +20,14 @@
 | 编排 | 已实现 | sync pipeline + 可选 LangGraph graph mode |
 | 复现 | 已实现 | run artifacts、ledger、checkpoints、resume |
 | Benchmark | 已实现 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters |
+| Kaggle ML baseline | 已实现基础版 | 生成 `submission.csv`、`ml_metrics.json`、`feature_importance.csv` |
 | UI demo | 已增强 | Streamlit 科技感控制台、tabs、validation、artifact 展示 |
 
 当前验证：
 
 - `pytest -q`：全量单测通过。
 - `dal bench run --adapter golden --agent analyze --tag core`：Core golden 10/10。
-- `dal bench run --adapter kaggle --agent analyze --subset demo`：Kaggle-style demo 1/1。
+- `dal bench run --adapter kaggle --agent analyze --subset demo`：Kaggle-style demo 2/2。
 
 ## 2. 基础功能仍不完善的地方
 
@@ -87,13 +88,14 @@
 
 ## 5. 新增 Kaggle 测试场
 
-本次新增：
+已新增：
 
 ```text
 examples/kaggle/
   README.md
   customer-churn-risk/
     task.json
+    tasks/ml_baseline.json
     data/train.csv
 ```
 
@@ -109,3 +111,13 @@ dal bench run --adapter kaggle --agent analyze --subset demo
 > Which customer segment has the highest average churn risk?
 
 当前答案应为 `SMB`。
+
+同时新增 baseline submission 任务：
+
+> Train a baseline model to predict churn risk and create a submission file.
+
+该任务会输出：
+
+- `outputs/submission.csv`
+- `outputs/ml_metrics.json`
+- `outputs/feature_importance.csv`

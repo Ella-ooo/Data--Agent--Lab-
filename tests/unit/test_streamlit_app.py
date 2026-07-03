@@ -42,6 +42,6 @@ def test_save_uploaded_csvs_writes_files(tmp_path):
 def test_streamlit_demo_includes_kaggle_console_example():
     assert "Kaggle churn risk" in EXAMPLE_DATASETS
     assert EXAMPLE_DATASETS["Kaggle churn risk"].as_posix().endswith("examples/kaggle/customer-churn-risk/data")
-    assert "highest average churn risk" in EXAMPLE_QUESTIONS["Kaggle churn risk"]
+    assert "baseline model" in EXAMPLE_QUESTIONS["Kaggle churn risk"]
     assert ".dal-hero" in APP_CSS
     assert "--dal-cyan" in APP_CSS
