@@ -21,6 +21,10 @@
 | 复现 | 已实现 | run artifacts、ledger、checkpoints、resume |
 | Benchmark | 已实现 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters |
 | Kaggle ML baseline | 已实现基础版 | 生成 `submission.csv`、`ml_metrics.json`、`feature_importance.csv` |
+| Python/pandas sandbox | 已实现基础版 | 限制 import，记录 stdout/stderr/namespace summary |
+| 标准图表 artifacts | 已实现基础版 | anomaly / regression / ML baseline 自动写 `outputs/figures/` |
+| Plan DAG + tool policy | 已实现基础版 | flat steps 自动转换 DAG，并校验每个节点的工具策略 |
+| Schema linking diagnostics | 已实现基础版 | 多表候选 join key ranking 写入 `catalog/schema_linking.json` |
 | UI demo | 已增强 | Streamlit 科技感控制台、tabs、validation、artifact 展示 |
 
 当前验证：
@@ -31,16 +35,16 @@
 
 ## 2. 基础功能仍不完善的地方
 
-优先补强：
+已补基础版，仍需继续增强：
 
 | 优先级 | 缺口 | 为什么重要 | 建议实现 |
 | --- | --- | --- | --- |
-| P0 | Planner 仍偏启发式 | 比赛题变化大，纯规则覆盖有限 | 引入 Plan IR + tool policy，LLM 只产结构化 DAG |
-| P0 | Python/pandas 代码执行还缺少通用路径 | Kaggle/ML 任务常需要特征工程和模型训练 | 加 Python sandbox tool、artifact 化 notebook/script |
-| P0 | Chart/Plotly 生成未系统化 | demo 和分析报告需要图表证据 | 让 anomaly/regression 自动输出图表 |
-| P1 | 多表 schema linking 还弱 | DAB 强调多数据库、表选择、脏 join key | 增强 schema linker、value linker、join candidate ranking |
+| P0 | Planner 仍偏启发式 | 比赛题变化大，纯规则覆盖有限 | 已加 Plan DAG + tool policy；下一步让 LLM 只产 DAG 并由 policy 路由工具 |
+| P0 | Python/pandas 执行 sandbox 仍偏轻量 | Kaggle/ML 任务常需要更复杂特征工程 | 已加 restricted sandbox；下一步加资源限制、文件白名单和 notebook export |
+| P0 | 图表生成还需要更强表达 | demo 和分析报告需要图表证据 | 已加 matplotlib artifacts；下一步加 Plotly 交互图与图表选择策略 |
+| P1 | 多表 schema linking 仍需增强 | DAB 强调多数据库、表选择、脏 join key | 已加 join candidate ranking；下一步加 value overlap、sample matching、LLM schema linker |
 | P1 | 交互式澄清缺失 | IDA 类任务需要多轮约束补充 | 加 clarification node 和 question budget |
-| P1 | Kaggle/MLE 训练与提交环节缺失 | 参加比赛需要 metric loop | 加 train/evaluate/submission artifacts |
+| P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已加 validation split、submission、metrics；下一步接 sklearn/LightGBM/真实 Kaggle API |
 | P1 | 统计方法覆盖有限 | 目前只有 OLS 与基础 anomaly | 加 A/B test、cohort、forecast、classification baseline |
 | P2 | UI 还不是完整产品 | 目前是 demo console，不是团队协作平台 | 加 run gallery、benchmark dashboard、case cards |
 

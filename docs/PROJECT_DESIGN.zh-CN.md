@@ -1,10 +1,18 @@
 # Data-Agent-Lab 项目设计
 
-版本：1.1
+版本：1.2
 日期：2026-07-03
-状态：Core/S4/S5 已实现；Kaggle-style ML baseline、可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
+状态：Core/S4/S5 已实现；Python sandbox、标准图表、Plan DAG/tool policy、schema linking diagnostics、Kaggle-style ML baseline 均已接入。
 
 ## 版本变更
+
+### 1.2（2026-07-03）
+
+- 新增 restricted Python/pandas sandbox，记录 stdout、stderr 与 namespace summary。
+- 新增标准图表 artifacts：`outputs/figures/figure_spec.json`、preview HTML、anomaly/regression/ML baseline PNG。
+- 新增 Plan DAG + tool policy，PSE 校验每个 DAG 节点都有可执行工具策略。
+- 新增 schema linking diagnostics，输出多表候选 join key ranking。
+- Kaggle ML baseline 增加 validation split metrics（MAE/RMSE）。
 
 ### 1.1（2026-07-03）
 

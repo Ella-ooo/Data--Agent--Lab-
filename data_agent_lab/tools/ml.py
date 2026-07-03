@@ -104,6 +104,61 @@ def _prediction_frame(
     return output, importance, diagnostics
 
 
+def _fit_numeric_baseline(df: pd.DataFrame, *, target: str, id_col: str | None) -> dict[str, Any]:
+    features = _numeric_features(df, target, id_col)
+    weights = {}
+    for feature in features:
+        weights[feature] = _json_float(df[feature].corr(df[target])) or 0.0
+    return {
+        "features": features,
+        "weights": weights,
+        "target_mean": float(df[target].mean()),
+        "target_std": float(df[target].std() or 0.0),
+        "feature_means": {feature: float(df[feature].mean()) for feature in features},
+        "feature_stds": {feature: float(df[feature].std() or 0.0) for feature in features},
+    }
+
+
+def _predict_numeric_baseline(df: pd.DataFrame, model: dict[str, Any]) -> pd.Series:
+    features = model["features"]
+    if not features:
+        return pd.Series([model["target_mean"]] * len(df), index=df.index)
+    total_weight = sum(abs(v) for v in model["weights"].values())
+    if total_weight == 0:
+        return pd.Series([model["target_mean"]] * len(df), index=df.index)
+    signal = pd.Series([0.0] * len(df), index=df.index)
+    for feature in features:
+        std = model["feature_stds"][feature]
+        centered = 0.0 if not std else (df[feature] - model["feature_means"][feature]) / std
+        signal = signal + centered * model["weights"][feature]
+    return (model["target_mean"] + (signal / total_weight) * model["target_std"]).clip(0.0, 1.0)
+
+
+def _validation_metrics(df: pd.DataFrame, *, target: str, id_col: str | None) -> dict[str, Any]:
+    if len(df) < 5:
+        return {"validation_strategy": "skipped_small_sample"}
+    holdout_size = max(1, int(round(len(df) * 0.3)))
+    train_df = df.iloc[:-holdout_size].copy()
+    valid_df = df.iloc[-holdout_size:].copy()
+    if train_df.empty or valid_df.empty:
+        return {"validation_strategy": "skipped_empty_split"}
+
+    model = _fit_numeric_baseline(train_df, target=target, id_col=id_col)
+    train_pred = _predict_numeric_baseline(train_df, model)
+    y_pred = _predict_numeric_baseline(valid_df, model).reset_index(drop=True)
+    y_true = valid_df[target].astype(float).reset_index(drop=True)
+    errors = y_pred - y_true
+    return {
+        "validation_strategy": "last_30_percent_holdout",
+        "train_rows": int(len(train_df)),
+        "validation_rows": int(len(valid_df)),
+        "mae": _json_float(errors.abs().mean()),
+        "rmse": _json_float((errors.pow(2).mean()) ** 0.5),
+        "train_prediction_mean": _json_float(train_pred.mean()),
+        "validation_prediction_mean": _json_float(y_pred.mean()),
+    }
+
+
 def run_tabular_baseline(
     conn: duckdb.DuckDBPyConnection,
     *,
@@ -131,8 +186,10 @@ def run_tabular_baseline(
         clean_df[feature] = clean_df[feature].fillna(clean_df[feature].mean())
 
     predictions, importance, diagnostics = _prediction_frame(clean_df, target=target, id_col=id_col)
+    validation = _validation_metrics(clean_df, target=target, id_col=id_col)
     metrics = {
         **diagnostics,
+        **validation,
         "n_raw": int(len(df)),
         "n_used": int(len(clean_df)),
         "dropped_rows": int(len(df) - len(clean_df)),

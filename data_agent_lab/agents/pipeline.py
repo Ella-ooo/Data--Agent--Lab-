@@ -16,9 +16,11 @@ from data_agent_lab.agents.llm_planner import PlannerMode, plan_analysis
 from data_agent_lab.catalog.schema import DataProfile
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
+from data_agent_lab.reporting.figures import write_standard_figures
 from data_agent_lab.reporting.markdown import render_report
 from data_agent_lab.runtime.artifacts import RunContext
 from data_agent_lab.tools.ml import run_tabular_baseline
+from data_agent_lab.tools.python_sandbox import run_python_sandbox
 from data_agent_lab.tools.sql import execute_sql
 from data_agent_lab.tools.stats import run_linear_regression
 from data_agent_lab.validation.anomaly_checks import build_anomaly_diagnostics, validate_anomaly_diagnostics
@@ -27,6 +29,7 @@ from data_agent_lab.validation.data_checks import validate_dataset, validate_joi
 from data_agent_lab.validation.evaluator_writer import write_evaluator
 from data_agent_lab.validation.ml_checks import validate_ml_baseline
 from data_agent_lab.validation.plan_semantics import verify_plan_semantics
+from data_agent_lab.validation.schema_linking import build_schema_linking_diagnostics
 from data_agent_lab.validation.stats_checks import validate_regression_diagnostics
 from data_agent_lab.validation.types import Severity, ValidationCheck, checks_to_log, worst_severity
 
@@ -187,6 +190,7 @@ def profile_run_state(state: PipelineState) -> PipelineState:
     data_profile = profile(conn, catalog)
     state.ctx.write_json("catalog/catalog.json", catalog.to_dict())
     state.ctx.write_json("catalog/profile.json", data_profile.to_dict())
+    state.ctx.write_json("catalog/schema_linking.json", build_schema_linking_diagnostics(data_profile))
     state.ctx.append_ledger({"event": "profiled", "fingerprint": catalog.fingerprint})
 
     state.conn = conn
@@ -262,6 +266,7 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
             ctx.write_json("outputs/regression_diagnostics.json", reg_result.diagnostics)
             state.all_checks.extend(validate_regression_diagnostics(reg_result.diagnostics, reg_result.preview))
             state.result_preview = reg_result.preview
+            ctx.write_json("outputs/figure_manifest.json", write_standard_figures(plan=state.plan, preview=state.result_preview, figures_dir=ctx.path("outputs/figures")))
             break
 
         if state.plan.get("task_type") == "ml_baseline":
@@ -298,8 +303,25 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
                     ml_result.output_csv.read_text(encoding="utf-8"),
                     encoding="utf-8",
                 )
+                sandbox = run_python_sandbox(
+                    (
+                        "submission = pd.DataFrame(SUBMISSION_ROWS)\n"
+                        "prediction_columns = [c for c in submission.columns if c.startswith('predicted_')]\n"
+                        "row_count = len(submission)\n"
+                        "prediction_mean = float(submission[prediction_columns[0]].mean()) if prediction_columns else None\n"
+                        "print(f'validated submission rows={row_count}')\n"
+                    ),
+                    globals_extra={"SUBMISSION_ROWS": ml_result.preview},
+                    output_path=ctx.path("outputs/python_sandbox_log.json"),
+                )
+                if sandbox.error:
+                    state.exec_error = sandbox.error
+                    revision += 1
+                    ctx.revision_count = revision
+                    continue
             state.all_checks.extend(validate_ml_baseline(ml_result.metrics, ml_result.preview, output_csv=ml_result.output_csv))
             state.result_preview = ml_result.preview
+            ctx.write_json("outputs/figure_manifest.json", write_standard_figures(plan=state.plan, preview=state.result_preview, figures_dir=ctx.path("outputs/figures")))
             break
 
         state.sql = build_sql(state.plan)
@@ -326,6 +348,7 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
             ctx.write_json("outputs/anomaly_diagnostics.json", diagnostics)
             state.all_checks.extend(validate_anomaly_diagnostics(diagnostics))
         state.result_preview = sql_result.preview
+        ctx.write_json("outputs/figure_manifest.json", write_standard_figures(plan=state.plan, preview=state.result_preview, figures_dir=ctx.path("outputs/figures")))
         if worst_severity(state.all_checks) in {Severity.ERROR, Severity.CRITICAL}:
             revision += 1
             ctx.revision_count = revision

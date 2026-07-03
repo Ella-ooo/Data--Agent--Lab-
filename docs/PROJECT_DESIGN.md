@@ -1,10 +1,18 @@
 # Data-Agent-Lab Project Design
 
-Version: 1.1
+Version: 1.2
 Date: 2026-07-03
-Status: Core/S4/S5 implemented; Kaggle-style ML baseline, optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
+Status: Core/S4/S5 implemented; Python sandbox, standard figures, Plan DAG/tool policy, schema-linking diagnostics, and Kaggle-style ML baseline integrated.
 
 ## Changelog
+
+### 1.2 (2026-07-03)
+
+- Added restricted Python/pandas sandbox with stdout, stderr, and namespace-summary logs.
+- Added standard figure artifacts: `outputs/figures/figure_spec.json`, preview HTML, and anomaly/regression/ML baseline PNGs.
+- Added Plan DAG + tool policy and PSE validation for executable DAG nodes.
+- Added schema-linking diagnostics with ranked join-key candidates.
+- Added validation split metrics (MAE/RMSE) to the Kaggle ML baseline.
 
 ### 1.1 (2026-07-03)
 

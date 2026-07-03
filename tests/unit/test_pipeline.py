@@ -142,6 +142,8 @@ def test_analyze_monthly_anomaly_detection():
     check_names = {check["name"] for check in validation["checks"]}
     assert "anomaly_methods_declared" in check_names
     assert "anomaly_top_score" in check_names
+    assert (result.run_root / "outputs/figure_manifest.json").exists()
+    assert (result.run_root / "outputs/figures/anomaly_scores.png").exists()
 
 
 def test_analyze_grouped_monthly_anomaly_detection():
@@ -175,6 +177,7 @@ def test_analyze_linear_regression_key_driver():
     assert "regression_sample_size" in check_names
     assert "regression_multicollinearity" in check_names
     assert validation["worst_severity"] == "warning"
+    assert (result.run_root / "outputs/figures/regression_coefficients.png").exists()
 
 
 def test_analyze_kaggle_churn_highest_risk_segment():
@@ -199,13 +202,19 @@ def test_analyze_kaggle_churn_baseline_submission():
     metrics = json.loads((result.run_root / "outputs/ml_metrics.json").read_text(encoding="utf-8"))
     assert metrics["target"] == "churn_risk"
     assert metrics["submission_rows"] == 10
+    assert metrics["validation_rows"] == 3
+    assert metrics["mae"] is not None
     validation = json.loads((result.run_root / "validation/validation_log.json").read_text(encoding="utf-8"))
     check_names = {check["name"] for check in validation["checks"]}
     assert "ml_submission_artifact" in check_names
+    assert "ml_validation_metric" in check_names
     manifest = json.loads((result.run_root / "artifact_manifest.json").read_text(encoding="utf-8"))
     artifacts = {item["name"]: item for item in manifest["artifacts"]}
     assert artifacts["submission_csv"]["exists"] is True
     assert artifacts["ml_metrics"]["exists"] is True
+    assert artifacts["python_sandbox_log"]["exists"] is True
+    assert artifacts["figure_manifest"]["exists"] is True
+    assert (result.run_root / "outputs/figures/ml_predictions.png").exists()
 
 
 def test_analyze_dirty_join_uses_normalized_key():
@@ -230,6 +239,7 @@ def test_run_artifacts_created():
     assert artifacts["validation_log"]["exists"] is True
     assert artifacts["result_csv"]["exists"] is True
     assert artifacts["checkpoint_index"]["exists"] is True
+    assert artifacts["schema_linking"]["exists"] is True
     checkpoint_index = json.loads((root / "checkpoints/index.json").read_text(encoding="utf-8"))
     assert [item["node"] for item in checkpoint_index["checkpoints"]] == [
         "initialize",

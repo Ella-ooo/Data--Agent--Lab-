@@ -219,5 +219,6 @@ Benchmark work runs **alongside** agent slices, not after S5:
 - `dal bench run --adapter golden --agent analyze --tag core` achieves 100% on Core golden fixtures.
 - `dal bench run --adapter golden --agent analyze --tag broken-join` blocks broken joins successfully.
 - `dal bench run --adapter kaggle --agent analyze --subset demo` achieves 100% on offline Kaggle-style fixtures, including baseline submission generation.
+- Analysis artifacts include Plan DAG/tool policy, schema-linking diagnostics, standard figure manifests, and Python sandbox logs for ML baseline runs.
 - DAB adapter lists SQLite/DuckDB subset when `--root` is provided.
 - Exported `submission.json` matches DAB leaderboard schema for `dab` adapter.

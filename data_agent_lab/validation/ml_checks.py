@@ -56,6 +56,22 @@ def validate_ml_baseline(
             {"output_csv": str(output_csv) if output_csv else None},
         )
     )
+    validation_rows = int(metrics.get("validation_rows") or 0)
+    metric_ok = metrics.get("mae") is not None or metrics.get("validation_strategy", "").startswith("skipped")
+    checks.append(
+        ValidationCheck(
+            "ml_validation_metric",
+            Severity.WARNING if not metric_ok else Severity.INFO,
+            metric_ok,
+            f"Validation strategy={metrics.get('validation_strategy')}, rows={validation_rows}",
+            {
+                "validation_strategy": metrics.get("validation_strategy"),
+                "validation_rows": validation_rows,
+                "mae": metrics.get("mae"),
+                "rmse": metrics.get("rmse"),
+            },
+        )
+    )
     pred_cols = [col for row in rows for col in row if str(col).startswith("predicted_")]
     range_ok = True
     for row in rows:

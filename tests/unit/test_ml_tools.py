@@ -27,6 +27,8 @@ def test_run_tabular_baseline_writes_submission_artifacts(tmp_path):
     assert result.metrics["target"] == "churn_risk"
     assert result.metrics["submission_rows"] == 10
     assert result.metrics["feature_count"] >= 1
+    assert result.metrics["validation_strategy"] == "last_30_percent_holdout"
+    assert result.metrics["mae"] is not None
     assert (tmp_path / "submission.csv").exists()
     assert (tmp_path / "ml_metrics.json").exists()
     assert (tmp_path / "feature_importance.csv").exists()

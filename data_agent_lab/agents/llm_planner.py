@@ -8,6 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from data_agent_lab.agents.llm_client import LLMClient
+from data_agent_lab.agents.plan_dag import attach_plan_dag
 from data_agent_lab.agents.planner import classify_and_plan, enrich_plan_with_extractions
 from data_agent_lab.catalog.schema import DataProfile
 from data_agent_lab.validation.types import Severity, ValidationCheck
@@ -62,7 +63,7 @@ def plan_analysis(
             temperature=0.0,
         )
         plan = _parse_json_object(raw)
-        plan = enrich_plan_with_extractions(plan, profile)
+        plan = attach_plan_dag(enrich_plan_with_extractions(plan, profile))
         checks = validate_llm_plan(plan, profile)
         if any(not c.passed and c.severity in {Severity.ERROR, Severity.CRITICAL} for c in checks):
             if mode == "llm":
@@ -223,7 +224,7 @@ def _heuristic_result(
     fallback_reason: str | None,
 ) -> PlanningResult:
     plan = classify_and_plan(question, profile)
-    plan = enrich_plan_with_extractions(plan, profile)
+    plan = attach_plan_dag(enrich_plan_with_extractions(plan, profile))
     details = {"source": "heuristic"}
     if fallback_reason:
         details["fallback_reason"] = fallback_reason

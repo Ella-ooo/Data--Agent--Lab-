@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+from data_agent_lab.agents.plan_dag import attach_plan_dag
 from data_agent_lab.agents.planner import classify_and_plan
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
@@ -28,7 +29,7 @@ def test_avg_of_avgs_plan_blocked():
 def test_overall_average_does_not_filter_on_single_letter_sample():
     conn, catalog = ingest(AVG_TRAP_DATA)
     prof = profile(conn, catalog)
-    plan = classify_and_plan("What is the overall average rating?", prof)
+    plan = attach_plan_dag(classify_and_plan("What is the overall average rating?", prof))
     conn.close()
 
     assert plan["aggregation_grain"] == "global"

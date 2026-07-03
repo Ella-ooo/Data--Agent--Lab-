@@ -91,6 +91,28 @@ def verify_plan_semantics(plan: dict[str, Any]) -> list[ValidationCheck]:
             )
         )
 
+    dag = plan.get("dag") or {}
+    nodes = dag.get("nodes") or []
+    policy = plan.get("tool_policy") or {}
+    missing_policy = [node.get("id") for node in nodes if node.get("id") not in policy]
+    blocked_tools = [node_id for node_id, item in policy.items() if item.get("tool") == "unknown" or item.get("mode") == "blocked"]
+    dag_ok = bool(nodes) and not missing_policy and not blocked_tools
+    checks.append(
+        ValidationCheck(
+            name="plan_dag_tool_policy",
+            severity=Severity.ERROR if not dag_ok else Severity.INFO,
+            passed=dag_ok,
+            message="Plan DAG has tool policy for every node"
+            if dag_ok
+            else "Plan DAG is missing executable tool policy",
+            details={
+                "node_count": len(nodes),
+                "missing_policy": missing_policy,
+                "blocked_tools": blocked_tools,
+            },
+        )
+    )
+
     requires_extraction = "extract_field" in required_ops or any(
         step.get("op") == "extract_field" for step in plan.get("steps", [])
     )
