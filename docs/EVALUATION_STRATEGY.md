@@ -90,7 +90,7 @@ Aligned with PROJECT_DESIGN §14.3, with **adapter readiness** called out explic
 
 | Stage | Adapter | Core gate | Notes |
 | --- | --- | --- | --- |
-| 1 | `golden` | >= 70% Core golden pass | Shipped; current Core golden pass is 9/9 plus 1/1 broken-join negative |
+| 1 | `golden` | >= 70% Core golden pass | Shipped; current Core golden pass is 10/10 plus 1/1 broken-join negative |
 | 2 | `infiagent` | Core gate + manifest | CSV closed-form; manifest maps DAEval subset |
 | 3 | — | DataSciBench-style | Deferred; design TBD |
 | 4 | `dab` | S3 complete | SQLite/DuckDB subset only (`DAB_SQLITE_DUCKDB_DATASETS`) |
@@ -198,7 +198,7 @@ Benchmark work runs **alongside** agent slices, not after S5:
 | S1 | Profiling pipeline | Golden profiling tasks + `dal bench run` CI |
 | S2 | Single-table loop + PSE grain | Avg-of-avgs golden trap (**done**) |
 | S3 | Multi-table Core + field extractor | Join-loss, broken-join block, text-field extraction, and infiagent manifest tooling (**done**) |
-| S4 | Stretch analytics | Anomaly, regression, dirty join normalization, and generated infiagent subset (**done**) |
+| S4 | Stretch analytics | Rolling/z-score/percent-change/grouped anomaly diagnostics, regression, dirty join normalization, and generated infiagent subset (**done**) |
 | S5 | Streamlit UI | Workbench UI (**done**); DAB subset runs require upstream clone |
 
 ## 9. Non-Goals

@@ -18,6 +18,12 @@ def _aggregate_alias(agg: str, metric: str, explicit_alias: str | None = None) -
     return f"{prefix}_{metric}"
 
 
+def _partition_sql(group_by: list[str]) -> str:
+    if not group_by:
+        return ""
+    return "PARTITION BY " + ", ".join(_quote(col) for col in group_by) + " "
+
+
 def _extraction_expression_map(plan: dict[str, Any]) -> dict[str, str]:
     expressions: dict[str, str] = {}
     routes = {step.get("column"): step.get("sql_expression") for step in plan.get("extraction_steps", [])}
@@ -69,18 +75,60 @@ def build_sql(plan: dict[str, Any]) -> str:
         cfg = plan["anomaly"]
         time_col = cfg["time_column"]
         metric = cfg["metric"]
+        group_by = list(cfg.get("group_by", []))
+        try:
+            baseline_window = max(1, int(cfg.get("baseline_window", 3)))
+        except (TypeError, ValueError):
+            baseline_window = 3
+        group_select = ", ".join(_quote(col) for col in group_by)
+        base_select_prefix = f"{group_select}, " if group_select else ""
+        group_by_sql = f", {group_select}" if group_select else ""
+        partition = _partition_sql(group_by)
+        order_window = f"OVER ({partition}ORDER BY {_quote(time_col)})"
+        baseline_window_sql = (
+            f"OVER ({partition}ORDER BY {_quote(time_col)} "
+            f"ROWS BETWEEN {baseline_window} PRECEDING AND 1 PRECEDING)"
+        )
+        partition_window = f"OVER (PARTITION BY {group_select})" if group_by else "OVER ()"
+        select_group_cols = f"{group_select}, " if group_select else ""
+        group_order = ", ".join(_quote(col) for col in [*group_by, time_col])
         return (
-            "WITH series AS ("
-            f"SELECT \"{time_col}\", \"{metric}\", "
-            f"LAG(\"{metric}\") OVER (ORDER BY \"{time_col}\") AS previous_value "
-            f"FROM {table}"
+            "WITH base AS ("
+            f"SELECT {base_select_prefix}{_quote(time_col)}, SUM({_quote(metric)}) AS metric_value "
+            f"FROM {table} "
+            f"GROUP BY {_quote(time_col)}{group_by_sql}"
+            "), series AS ("
+            f"SELECT {select_group_cols}{_quote(time_col)}, metric_value, "
+            f"LAG(metric_value) {order_window} AS previous_value, "
+            f"AVG(metric_value) {baseline_window_sql} AS rolling_mean, "
+            f"STDDEV_SAMP(metric_value) {baseline_window_sql} AS rolling_stddev, "
+            f"AVG(metric_value) {partition_window} AS partition_mean, "
+            f"STDDEV_SAMP(metric_value) {partition_window} AS partition_stddev "
+            "FROM base"
             "), scored AS ("
-            f"SELECT \"{time_col}\", \"{metric}\", previous_value, "
-            f"ABS(\"{metric}\" - previous_value) AS abs_change "
+            f"SELECT {select_group_cols}{_quote(time_col)}, metric_value, previous_value, "
+            "ABS(metric_value - previous_value) AS abs_change, "
+            "CASE WHEN previous_value IS NULL OR previous_value = 0 THEN NULL "
+            "ELSE (metric_value - previous_value) / ABS(previous_value) END AS percent_change, "
+            "rolling_mean, rolling_stddev, "
+            "CASE "
+            "WHEN rolling_stddev IS NOT NULL AND rolling_stddev != 0 THEN (metric_value - rolling_mean) / rolling_stddev "
+            "WHEN partition_stddev IS NOT NULL AND partition_stddev != 0 THEN (metric_value - partition_mean) / partition_stddev "
+            "ELSE NULL END AS z_score "
             "FROM series WHERE previous_value IS NOT NULL"
+            "), ranked AS ("
+            f"SELECT {select_group_cols}{_quote(time_col)}, metric_value AS {_quote(metric)}, "
+            "previous_value, abs_change, percent_change, rolling_mean, rolling_stddev, z_score, "
+            "GREATEST("
+            "COALESCE(ABS(z_score), 0), "
+            "COALESCE(ABS(percent_change), 0), "
+            "COALESCE(abs_change / NULLIF(ABS(rolling_mean), 0), 0)"
+            ") AS anomaly_score "
+            "FROM scored"
             ") "
-            f"SELECT \"{time_col}\", \"{metric}\", previous_value, abs_change "
-            "FROM scored ORDER BY abs_change DESC"
+            f"SELECT {select_group_cols}{_quote(time_col)}, {_quote(metric)}, previous_value, abs_change, "
+            "percent_change, rolling_mean, rolling_stddev, z_score, anomaly_score "
+            f"FROM ranked ORDER BY anomaly_score DESC, abs_change DESC, {group_order}"
         )
 
     if task_type == "data_quality":

@@ -181,6 +181,35 @@ def validate_llm_plan(plan: dict[str, Any], profile: DataProfile) -> list[Valida
             details={"unsupported_ops": unsupported_ops},
         )
     )
+
+    if plan.get("task_type") == "anomaly_detection":
+        anomaly = plan.get("anomaly") or {}
+        required_anomaly = {"time_column", "metric", "methods"}
+        missing_anomaly = sorted(required_anomaly.difference(anomaly))
+        method_set = set(anomaly.get("methods") or [])
+        missing_methods = sorted({"rolling_baseline", "z_score", "percent_change", "lag_change"}.difference(method_set))
+        group_by = anomaly.get("group_by") or []
+        scalar_cols = [anomaly.get("time_column"), anomaly.get("metric")]
+        unknown_scalar_cols = sorted(col for col in scalar_cols if col and col not in known_columns)
+        unknown_group_cols = sorted(col for col in group_by if col not in known_columns)
+        anomaly_ok = not missing_anomaly and not missing_methods and not unknown_scalar_cols and not unknown_group_cols
+        checks.append(
+            ValidationCheck(
+                name="llm_plan_anomaly_contract",
+                severity=Severity.ERROR if not anomaly_ok else Severity.INFO,
+                passed=anomaly_ok,
+                message="LLM anomaly plan declares scoring contract"
+                if anomaly_ok
+                else "LLM anomaly plan is missing required scoring contract fields",
+                details={
+                    "missing_fields": missing_anomaly,
+                    "missing_methods": missing_methods,
+                    "unknown_scalar_cols": unknown_scalar_cols,
+                    "unknown_group_cols": unknown_group_cols,
+                    "anomaly": anomaly,
+                },
+            )
+        )
     return checks
 
 

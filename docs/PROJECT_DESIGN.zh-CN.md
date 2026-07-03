@@ -1,10 +1,18 @@
 # Data-Agent-Lab 项目设计
 
-版本：0.8
-日期：2026-07-02
-状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints 与回归诊断均已接入。
+版本：0.9
+日期：2026-07-03
+状态：Core/S4/S5 已实现；可选 LLM Planner、LangGraph 编排、validation-gated loop、run checkpoints、异常诊断与回归诊断均已接入。
 
 ## 版本变更
+
+### 0.9（2026-07-03）
+
+- 将异常检测从月度绝对变化升级为 rolling baseline、z-score、percent-change 与 grouped anomaly。
+- 新增 `outputs/anomaly_diagnostics.json`，记录方法、baseline window、分组、top anomaly、触发指标和阈值。
+- 新增 anomaly validation checks：rows scored、methods declared、top score、grouping。
+- 新增 grouped anomaly golden task，Core golden benchmark 扩展为 10/10。
+- Streamlit workbench 增加 grouped anomaly 示例，并展示 anomaly diagnostics。
 
 ### 0.8（2026-07-02）
 
@@ -397,7 +405,7 @@ MVP 使用 LangGraph。核心模块（ingestion、profiling、validation、repor
 | S1 | Profiling 快照测试（3 个数据集） |
 | S2 | 单表聚合、空值/重复 profile、**avg-of-avgs grain trap** |
 | S3 | 多表 join + join-loss、**文本字段年份抽取** |
-| S4 | 异常检测、带诊断的回归 |
+| S4 | rolling/z-score/percent-change/grouped 异常诊断、带诊断的回归 |
 | S5 | UI smoke task |
 
 目标：外部 benchmark 之前完成 12 个 Core golden tasks。
@@ -477,7 +485,7 @@ Benchmark adapter 与 agent 切片 **并行推进**，详见 [EVALUATION_STRATEG
 
 **S3：** **field_extractor.py**、workflow re-execution、revision routing、claim checks、evaluator、文本字段 golden task。
 
-**S4：** 异常检测 + 回归、dirty join resolver、HTML report。
+**S4：** rolling/z-score/percent-change/grouped 异常检测 + 回归、dirty join resolver、HTML report。
 
 **S5：** Streamlit workbench、benchmark runner。
 

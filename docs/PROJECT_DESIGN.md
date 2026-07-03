@@ -1,10 +1,18 @@
 # Data-Agent-Lab Project Design
 
-Version: 0.8
-Date: 2026-07-02
-Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, and regression diagnostics integrated.
+Version: 0.9
+Date: 2026-07-03
+Status: Core/S4/S5 implemented; optional LLM planner, LangGraph orchestration, validation-gated loop, run checkpoints, anomaly diagnostics, and regression diagnostics integrated.
 
 ## Changelog
+
+### 0.9 (2026-07-03)
+
+- Upgraded anomaly detection from monthly absolute change to rolling baseline, z-score, percent-change, and grouped anomaly scoring.
+- Added `outputs/anomaly_diagnostics.json` with methods, baseline window, grouping, top anomaly metrics, triggered methods, and thresholds.
+- Added anomaly validation checks for scored rows, method declaration, top score, and grouping.
+- Added a grouped anomaly golden task; Core golden benchmark is now 10/10.
+- Streamlit workbench now includes a grouped anomaly example and displays anomaly diagnostics.
 
 ### 0.8 (2026-07-02)
 
@@ -820,7 +828,7 @@ Build golden tasks incrementally alongside features.
 | S1 | Profiling snapshot tests (3 datasets) |
 | S2 | Single-table aggregation, null/duplicate profile, **avg-of-avgs grain trap** |
 | S3 | Multi-table join + join-loss, broken join detection, **text-field year extraction** |
-| S4 | Anomaly task, regression task with diagnostics |
+| S4 | Rolling/z-score/percent-change/grouped anomaly task, regression task with diagnostics |
 | S5 | End-to-end UI smoke task |
 
 Target: 12 Core golden tasks before external benchmarks.
@@ -881,7 +889,7 @@ Exit: multi-table golden tasks pass; **text-field extraction golden task passes*
 
 ### S4: Stretch Analytics
 
-Deliverables: anomaly detection, statsmodels regression, stats validators, dirty join resolver, HTML report.
+Deliverables: rolling/z-score/percent-change/grouped anomaly diagnostics, statsmodels regression, stats validators, dirty join resolver, HTML report.
 
 Exit: Stretch golden tasks pass; join normalization logs ambiguous matches.
 
@@ -933,7 +941,7 @@ Exit: full task runnable without CLI; golden + external subset metrics reported 
 
 **S4**
 
-- Anomaly + regression modules, dirty join resolver, HTML report.
+- Rolling/z-score/percent-change/grouped anomaly + regression modules, dirty join resolver, HTML report.
 
 **S5**
 

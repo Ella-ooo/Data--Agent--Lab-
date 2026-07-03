@@ -1,0 +1,13 @@
+month,segment,revenue
+2024-01,Enterprise,100
+2024-02,Enterprise,110
+2024-03,Enterprise,115
+2024-04,Enterprise,400
+2024-05,Enterprise,118
+2024-06,Enterprise,119
+2024-01,SMB,90
+2024-02,SMB,92
+2024-03,SMB,95
+2024-04,SMB,97
+2024-05,SMB,98
+2024-06,SMB,100

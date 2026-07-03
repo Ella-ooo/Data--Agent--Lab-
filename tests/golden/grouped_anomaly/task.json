@@ -1,0 +1,11 @@
+{
+  "task_id": "analytics/grouped_revenue_anomaly",
+  "question": "Find abnormal revenue changes by month by segment.",
+  "data_paths": ["data/revenue.csv"],
+  "tags": ["core", "analytics", "anomaly", "grouped", "s4"],
+  "subset": "core",
+  "evaluator": {
+    "type": "contains",
+    "expected": "Enterprise"
+  }
+}

@@ -21,6 +21,7 @@ EXAMPLE_DATASETS = {
     "Revenue aggregation": Path("examples/csv_revenue/data"),
     "Multi-table join": Path("examples/multi_table"),
     "S4 monthly anomaly": Path("tests/golden/monthly_anomaly/data"),
+    "S4 grouped anomaly": Path("tests/golden/grouped_anomaly/data"),
     "S4 regression": Path("tests/golden/linear_regression_drivers/data"),
     "S4 dirty join": Path("tests/golden/dirty_join_normalized/data"),
 }
@@ -29,6 +30,7 @@ EXAMPLE_QUESTIONS = {
     "Revenue aggregation": "What was Electronics revenue in 2024-02?",
     "Multi-table join": "What is total order amount by customer name?",
     "S4 monthly anomaly": "Find abnormal revenue changes by month.",
+    "S4 grouped anomaly": "Find abnormal revenue changes by month by segment.",
     "S4 regression": "Run regression and explain key drivers of sales.",
     "S4 dirty join": "What is total order amount by customer name?",
 }
@@ -69,6 +71,7 @@ def render_artifacts(result: AnalyzeResult) -> None:
     report_path = result.run_root / "report" / "report.md"
     sql_path = result.run_root / "code" / "queries.sql"
     result_csv = result.run_root / "outputs" / "result.csv"
+    anomaly_diagnostics_path = result.run_root / "outputs" / "anomaly_diagnostics.json"
     artifact_manifest_path = result.run_root / "artifact_manifest.json"
 
     validation_log = load_json(validation_path)
@@ -87,6 +90,11 @@ def render_artifacts(result: AnalyzeResult) -> None:
     if result_csv.exists():
         st.subheader("Result")
         st.dataframe(pd.read_csv(result_csv), use_container_width=True)
+
+    anomaly_diagnostics = load_json(anomaly_diagnostics_path)
+    if anomaly_diagnostics:
+        st.subheader("Anomaly diagnostics")
+        st.json(anomaly_diagnostics)
 
     if sql_path.exists():
         st.subheader("Generated SQL / Execution Plan")

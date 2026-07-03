@@ -20,6 +20,7 @@ from data_agent_lab.reporting.markdown import render_report
 from data_agent_lab.runtime.artifacts import RunContext
 from data_agent_lab.tools.sql import execute_sql
 from data_agent_lab.tools.stats import run_linear_regression
+from data_agent_lab.validation.anomaly_checks import build_anomaly_diagnostics, validate_anomaly_diagnostics
 from data_agent_lab.validation.claim_checks import claim_validation, workflow_reexecution_check
 from data_agent_lab.validation.data_checks import validate_dataset, validate_join_loss, validate_plan_to_code, validate_query_result
 from data_agent_lab.validation.evaluator_writer import write_evaluator
@@ -59,6 +60,20 @@ def _format_answer(plan: dict[str, Any], preview: list[dict]) -> str:
         pvalue = row.get("pvalue")
         vif = row.get("vif")
         return f"Top driver: {feature} (coef={coef}, pvalue={pvalue}, vif={vif})"
+    if plan.get("task_type") == "anomaly_detection":
+        row = preview[0]
+        cfg = plan.get("anomaly", {})
+        time_col = cfg.get("time_column", "time")
+        metric = cfg.get("metric", "metric")
+        group_bits = [f"{col}={row.get(col)}" for col in cfg.get("group_by", []) if col in row]
+        subject = ", ".join([*group_bits, f"{time_col}={row.get(time_col)}"])
+        return (
+            f"Top anomaly: {subject} "
+            f"({metric}={row.get(metric)}, previous_value={row.get('previous_value')}, "
+            f"abs_change={row.get('abs_change')}, percent_change={row.get('percent_change')}, "
+            f"rolling_mean={row.get('rolling_mean')}, z_score={row.get('z_score')}, "
+            f"anomaly_score={row.get('anomaly_score')})"
+        )
     row = preview[0]
     if len(row) == 1:
         return str(next(iter(row.values())))
@@ -256,6 +271,14 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
             continue
 
         state.all_checks.extend(validate_query_result(state.plan, sql_result))
+        if state.plan.get("task_type") == "anomaly_detection":
+            diagnostics = build_anomaly_diagnostics(
+                state.plan,
+                sql_result.preview,
+                row_count=sql_result.row_count,
+            )
+            ctx.write_json("outputs/anomaly_diagnostics.json", diagnostics)
+            state.all_checks.extend(validate_anomaly_diagnostics(diagnostics))
         state.result_preview = sql_result.preview
         if worst_severity(state.all_checks) in {Severity.ERROR, Severity.CRITICAL}:
             revision += 1

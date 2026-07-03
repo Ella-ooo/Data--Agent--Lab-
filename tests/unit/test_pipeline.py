@@ -16,6 +16,7 @@ JOIN_LOSS_DATA = ROOT / "tests/golden/join_loss_orphans/data"
 BROKEN_JOIN_DATA = ROOT / "tests/golden/broken_join_block/data"
 TEXT_YEAR_DATA = ROOT / "tests/golden/text_year_extraction/data"
 ANOMALY_DATA = ROOT / "tests/golden/monthly_anomaly/data"
+GROUPED_ANOMALY_DATA = ROOT / "tests/golden/grouped_anomaly/data"
 REGRESSION_DATA = ROOT / "tests/golden/linear_regression_drivers/data"
 DIRTY_JOIN_DATA = ROOT / "tests/golden/dirty_join_normalized/data"
 
@@ -126,8 +127,36 @@ def test_analyze_monthly_anomaly_detection():
     result = analyze("Find abnormal revenue changes by month.", ANOMALY_DATA)
     assert result.status == "completed"
     assert result.plan["task_type"] == "anomaly_detection"
+    assert result.plan["anomaly"]["methods"] == ["rolling_baseline", "z_score", "percent_change", "lag_change"]
     assert "2024-04" in result.answer
     assert "abs_change" in result.answer
+    assert "rolling_mean" in result.sql
+    assert "percent_change" in result.sql
+    assert "z_score" in result.sql
+
+    diagnostics = json.loads((result.run_root / "outputs/anomaly_diagnostics.json").read_text(encoding="utf-8"))
+    assert diagnostics["top_anomaly"]["month"] == "2024-04"
+    assert diagnostics["top_anomaly_metrics"]["triggered_methods"] == ["z_score", "percent_change", "lag_change"]
+    validation = json.loads((result.run_root / "validation/validation_log.json").read_text(encoding="utf-8"))
+    check_names = {check["name"] for check in validation["checks"]}
+    assert "anomaly_methods_declared" in check_names
+    assert "anomaly_top_score" in check_names
+
+
+def test_analyze_grouped_monthly_anomaly_detection():
+    result = analyze("Find abnormal revenue changes by month by segment.", GROUPED_ANOMALY_DATA)
+    assert result.status == "completed"
+    assert result.plan["task_type"] == "anomaly_detection"
+    assert result.plan["anomaly"]["group_by"] == ["segment"]
+    assert 'PARTITION BY "segment"' in result.sql
+    assert "Enterprise" in result.answer
+    assert "2024-04" in result.answer
+
+    diagnostics = json.loads((result.run_root / "outputs/anomaly_diagnostics.json").read_text(encoding="utf-8"))
+    assert diagnostics["grouped"] is True
+    assert diagnostics["group_by"] == ["segment"]
+    assert diagnostics["top_anomaly"]["segment"] == "Enterprise"
+    assert "Enterprise" in diagnostics["group_values_in_preview"]["segment"]
 
 
 def test_analyze_linear_regression_key_driver():

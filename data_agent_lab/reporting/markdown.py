@@ -45,6 +45,22 @@ def render_report(
     else:
         lines.append("_No preview rows._")
 
+    if plan.get("task_type") == "anomaly_detection":
+        cfg = plan.get("anomaly", {})
+        top = preview[0] if preview else {}
+        lines.extend(
+            [
+                "",
+                "## Anomaly Diagnostics",
+                f"- Methods: {', '.join(cfg.get('methods', []))}",
+                f"- Baseline window: `{cfg.get('baseline_window')}` previous rows",
+                f"- Group by: {', '.join(cfg.get('group_by', [])) or '_none_'}",
+                f"- Top anomaly score: `{top.get('anomaly_score')}`",
+                f"- Top z-score: `{top.get('z_score')}`",
+                f"- Top percent_change: `{top.get('percent_change')}`",
+            ]
+        )
+
     lines.extend(["", "## Validation Summary", f"- Worst severity: `{validation_log.get('worst_severity')}`"])
     for check in validation_log.get("checks", []):
         status = "pass" if check.get("passed") else "FAIL"

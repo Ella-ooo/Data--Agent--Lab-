@@ -23,8 +23,7 @@ def _find_column(table: TableProfile, keywords: tuple[str, ...]) -> str | None:
 
 def _find_numeric_column(table: TableProfile, keywords: tuple[str, ...] = ()) -> str | None:
     for col in table.columns:
-        dtype = col.dtype.upper()
-        if not any(k in dtype for k in ("INT", "DOUBLE", "FLOAT", "DECIMAL", "NUMERIC", "BIGINT")):
+        if not _is_numeric_dtype(col.dtype):
             continue
         name = col.name.lower()
         if not keywords or any(k in name for k in keywords):
@@ -69,6 +68,55 @@ def _find_text_year_column(table: TableProfile) -> str | None:
     for col in table.columns:
         if col.is_unstructured_text:
             return col.name
+    return None
+
+
+def _is_numeric_dtype(dtype: str) -> bool:
+    return any(k in dtype.upper() for k in ("INT", "DOUBLE", "FLOAT", "DECIMAL", "NUMERIC", "BIGINT"))
+
+
+def _requested_anomaly_group(
+    question: str,
+    table: TableProfile,
+    *,
+    excluded: set[str],
+) -> str | None:
+    q = question.lower()
+    group_terms = (
+        "segment",
+        "category",
+        "product",
+        "type",
+        "region",
+        "country",
+        "state",
+        "city",
+        "market",
+        "channel",
+        "customer",
+        "cohort",
+        "department",
+        "store",
+        "group",
+    )
+    candidates = [
+        col
+        for col in table.columns
+        if col.name not in excluded
+        and not _is_numeric_dtype(col.dtype)
+        and not any(k in col.name.lower() for k in ("month", "date", "period", "time"))
+    ]
+    for col in candidates:
+        name = col.name.lower()
+        name_as_words = name.replace("_", " ").replace("-", " ")
+        if name in q or name_as_words in q:
+            return col.name
+    for col in candidates:
+        name = col.name.lower()
+        if any(term in q and term in name for term in group_terms):
+            return col.name
+    if "grouped" in q and len(candidates) == 1:
+        return candidates[0].name
     return None
 
 
@@ -154,21 +202,48 @@ def classify_and_plan(question: str, profile: DataProfile) -> dict[str, Any]:
     text_year_col = _find_text_year_column(table)
 
     if any(k in q for k in ("abnormal", "anomaly", "anomalous", "unusual")) and metric_col and month_col:
+        group_col = _requested_anomaly_group(question, table, excluded={month_col, metric_col})
+        group_by = [group_col] if group_col else []
+        output_cols = [
+            *group_by,
+            month_col,
+            metric_col,
+            "previous_value",
+            "abs_change",
+            "percent_change",
+            "rolling_mean",
+            "rolling_stddev",
+            "z_score",
+            "anomaly_score",
+        ]
         return {
             "version": 1,
             "task_type": "anomaly_detection",
             "tables": [table_name],
-            "columns": [month_col, metric_col],
+            "columns": [*group_by, month_col, metric_col],
             "aggregation_grain": "monthly",
             "required_operations": ["window", "rank"],
             "steps": [
-                {"op": "window", "partition_by": [], "order_by": month_col, "metric": metric_col, "fn": "lag"},
-                {"op": "rank", "by": "abs_change", "order": "desc"},
+                {
+                    "op": "window",
+                    "partition_by": group_by,
+                    "order_by": month_col,
+                    "metric": metric_col,
+                    "fn": "rolling_baseline",
+                    "window": 3,
+                },
+                {"op": "rank", "by": "anomaly_score", "order": "desc"},
             ],
-            "expected_result_columns": [month_col, metric_col, "previous_value", "abs_change"],
+            "expected_result_columns": output_cols,
             "expect_nonempty": True,
             "uses_limit": False,
-            "anomaly": {"time_column": month_col, "metric": metric_col},
+            "anomaly": {
+                "time_column": month_col,
+                "metric": metric_col,
+                "group_by": group_by,
+                "baseline_window": 3,
+                "methods": ["rolling_baseline", "z_score", "percent_change", "lag_change"],
+            },
         }
 
     if any(k in q for k in ("regression", "key driver", "drivers")):
