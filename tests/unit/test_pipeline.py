@@ -145,6 +145,7 @@ def test_analyze_monthly_anomaly_detection():
     assert "anomaly_top_score" in check_names
     assert (result.run_root / "outputs/figure_manifest.json").exists()
     assert (result.run_root / "outputs/figures/anomaly_scores.png").exists()
+    assert (result.run_root / "outputs/figures/figure_claim_consistency.json").exists()
 
 
 def test_analyze_grouped_monthly_anomaly_detection():
@@ -215,6 +216,12 @@ def test_analyze_kaggle_churn_baseline_submission():
     assert artifacts["ml_metrics"]["exists"] is True
     assert artifacts["python_sandbox_log"]["exists"] is True
     assert artifacts["figure_manifest"]["exists"] is True
+    assert artifacts["figure_claim_consistency"]["exists"] is True
+    assert artifacts["blind_inspector"]["exists"] is True
+    assert artifacts["clarification"]["exists"] is True
+    assert artifacts["dependency_lock"]["exists"] is True
+    assert artifacts["docker_metadata"]["exists"] is True
+    assert artifacts["repro_notebook"]["exists"] is True
     assert (result.run_root / "outputs/figures/ml_predictions.png").exists()
 
 
@@ -234,6 +241,8 @@ def test_analyze_kaggle_binary_classification_submission():
     assert metrics["problem_type"] == "binary_classification"
     assert metrics["submission_rows"] == 12
     assert metrics["accuracy"] is not None
+    assert metrics["selected_model"] in {"LogisticRegression", "RandomForestClassifier"}
+    assert metrics["candidate_models"]
     assert "plan" in metrics["categorical_features"]
     assert "region" in metrics["categorical_features"]
 
@@ -268,6 +277,15 @@ def test_run_artifacts_created():
     assert artifacts["result_csv"]["exists"] is True
     assert artifacts["checkpoint_index"]["exists"] is True
     assert artifacts["schema_linking"]["exists"] is True
+    assert artifacts["blind_inspector"]["exists"] is True
+    assert artifacts["clarification"]["exists"] is True
+    assert artifacts["dependency_lock"]["exists"] is True
+    assert artifacts["docker_metadata"]["exists"] is True
+    assert artifacts["repro_notebook"]["exists"] is True
+    inspection = json.loads((root / "validation/blind_inspector.json").read_text(encoding="utf-8"))
+    assert inspection["read_only_sql"] is True
+    clarification = json.loads((root / "validation/clarification.json").read_text(encoding="utf-8"))
+    assert "needs_clarification" in clarification
     checkpoint_index = json.loads((root / "checkpoints/index.json").read_text(encoding="utf-8"))
     assert [item["node"] for item in checkpoint_index["checkpoints"]] == [
         "initialize",

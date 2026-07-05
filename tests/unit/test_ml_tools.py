@@ -32,6 +32,8 @@ def test_run_tabular_baseline_writes_submission_artifacts(tmp_path):
     assert result.metrics["mae"] is not None
     assert result.metrics["problem_type"] == "regression"
     assert result.metrics["engine"] == "sklearn_pipeline"
+    assert result.metrics["selected_model"] in {"Ridge", "RandomForestRegressor"}
+    assert len(result.metrics["candidate_models"]) >= 2
     assert (tmp_path / "submission.csv").exists()
     assert (tmp_path / "ml_metrics.json").exists()
     assert (tmp_path / "feature_importance.csv").exists()
@@ -57,6 +59,8 @@ def test_run_tabular_baseline_binary_classification_metrics(tmp_path):
     assert result.metrics["target"] == "churned"
     assert result.metrics["problem_type"] == "binary_classification"
     assert result.metrics["engine"] == "sklearn_pipeline"
+    assert result.metrics["selected_model"] in {"LogisticRegression", "RandomForestClassifier"}
+    assert len(result.metrics["candidate_models"]) >= 2
     assert result.metrics["submission_rows"] == 12
     assert result.metrics["accuracy"] is not None
     assert result.metrics["feature_count"] >= 4

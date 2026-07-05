@@ -94,3 +94,41 @@ def test_bench_manifest_cli_writes_infiagent_manifest(tmp_path):
     assert payload["tasks"][0]["id"] == "cli-demo"
     assert payload["tasks"][0]["csv_path"] == "data/sample.csv"
     assert payload["tasks"][0]["subset"] == "demo"
+
+
+def test_bench_dashboard_cli_writes_artifacts(tmp_path, capsys):
+    report = tmp_path / "report.json"
+    report.write_text(
+        json.dumps(
+            {
+                "adapter": "golden",
+                "agent": "stub",
+                "trials": 1,
+                "total_runs": 1,
+                "passed_runs": 1,
+                "pass_rate": 1.0,
+                "task_pass_rates": {"demo/task": 1.0},
+                "outcomes": [
+                    {
+                        "task_id": "demo/task",
+                        "trial": 0,
+                        "answer": "ok",
+                        "passed": True,
+                        "reason": "ok",
+                        "run_id": "bench_demo",
+                        "latency_ms": 12.3,
+                        "metadata": {"stage": "golden"},
+                    }
+                ],
+            }
+        ),
+        encoding="utf-8",
+    )
+
+    code = main(["bench", "dashboard", str(report)])
+    out = capsys.readouterr().out
+
+    assert code == 0
+    assert "dashboard_json" in out
+    assert (tmp_path / "dashboard.json").exists()
+    assert (tmp_path / "dashboard.html").exists()

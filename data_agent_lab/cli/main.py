@@ -10,6 +10,7 @@ from pathlib import Path
 from data_agent_lab.agents.pipeline import analyze
 from data_agent_lab.agents.llm_client import OpenAIResponsesLLMClient
 from data_agent_lab.benchmarks.analyze_agent import analyze_agent
+from data_agent_lab.benchmarks.dashboard import write_dashboard
 from data_agent_lab.benchmarks.manifest import generate_infiagent_manifest, write_manifest
 from data_agent_lab.benchmarks.registry import get_adapter, list_adapters
 from data_agent_lab.benchmarks.runner import BenchmarkRunner, format_report_summary, load_report
@@ -97,6 +98,10 @@ def _build_parser() -> argparse.ArgumentParser:
 
     report_cmd = bench_sub.add_parser("report", help="Print saved benchmark report")
     report_cmd.add_argument("report_path", type=Path)
+
+    dashboard_cmd = bench_sub.add_parser("dashboard", help="Write dashboard JSON/HTML for a saved benchmark report")
+    dashboard_cmd.add_argument("report_path", type=Path)
+    dashboard_cmd.add_argument("--output-dir", type=Path)
 
     export_cmd = bench_sub.add_parser("export", help="Export submission JSON")
     export_cmd.add_argument("--adapter", required=True, choices=["golden", "infiagent", "dab", "kaggle"])
@@ -235,6 +240,13 @@ def main(argv: list[str] | None = None) -> int:
     if args.command == "bench" and args.bench_command == "report":
         report = load_report(args.report_path)
         print(format_report_summary(report))
+        return 0
+
+    if args.command == "bench" and args.bench_command == "dashboard":
+        report = load_report(args.report_path)
+        output_dir = args.output_dir or args.report_path.parent
+        artifacts = write_dashboard(report, output_dir)
+        print(json.dumps(artifacts, indent=2, ensure_ascii=False))
         return 0
 
     if args.command == "bench" and args.bench_command == "export":

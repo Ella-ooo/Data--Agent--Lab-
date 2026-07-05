@@ -8,7 +8,7 @@ from dataclasses import dataclass
 from typing import Any, Literal
 
 from data_agent_lab.agents.llm_client import LLMClient
-from data_agent_lab.agents.plan_dag import attach_plan_dag
+from data_agent_lab.agents.plan_dag import attach_plan_dag, enforce_tool_policy
 from data_agent_lab.agents.planner import classify_and_plan, enrich_plan_with_extractions
 from data_agent_lab.catalog.schema import DataProfile
 from data_agent_lab.validation.types import Severity, ValidationCheck
@@ -183,6 +183,19 @@ def validate_llm_plan(plan: dict[str, Any], profile: DataProfile) -> list[Valida
             if not unsupported_ops
             else f"LLM plan uses unsupported operations: {unsupported_ops}",
             details={"unsupported_ops": unsupported_ops},
+        )
+    )
+
+    blocked_nodes = enforce_tool_policy(plan)
+    checks.append(
+        ValidationCheck(
+            name="llm_plan_tool_policy_enforced",
+            severity=Severity.ERROR if blocked_nodes else Severity.INFO,
+            passed=not blocked_nodes,
+            message="LLM plan is executable under local tool policy"
+            if not blocked_nodes
+            else "LLM plan contains blocked or unknown tool-policy nodes",
+            details={"blocked_nodes": blocked_nodes},
         )
     )
 

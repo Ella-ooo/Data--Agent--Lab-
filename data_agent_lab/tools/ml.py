@@ -291,12 +291,14 @@ def _build_sklearn_pipeline(
     problem_type: ProblemType,
     numeric_features: list[str],
     categorical_features: list[str],
+    model_name: str | None = None,
 ) -> Any:
     from sklearn.compose import ColumnTransformer
     from sklearn.impute import SimpleImputer
     from sklearn.linear_model import LogisticRegression, Ridge
     from sklearn.pipeline import Pipeline
     from sklearn.preprocessing import StandardScaler
+    from sklearn.ensemble import RandomForestClassifier, RandomForestRegressor
 
     numeric_pipeline = Pipeline(
         steps=[
@@ -318,11 +320,35 @@ def _build_sklearn_pipeline(
 
     preprocessor = ColumnTransformer(transformer_steps)
     model: Any
-    if problem_type == "binary_classification":
+    if problem_type == "binary_classification" and model_name == "RandomForestClassifier":
+        model = RandomForestClassifier(n_estimators=50, min_samples_leaf=1, random_state=42, class_weight="balanced")
+    elif problem_type == "regression" and model_name == "RandomForestRegressor":
+        model = RandomForestRegressor(n_estimators=50, min_samples_leaf=1, random_state=42)
+    elif problem_type == "binary_classification":
         model = LogisticRegression(max_iter=1000, class_weight="balanced", random_state=42)
     else:
         model = Ridge(alpha=1.0, random_state=42)
     return Pipeline(steps=[("preprocessor", preprocessor), ("model", model)])
+
+
+def _candidate_model_names(problem_type: ProblemType) -> list[str]:
+    if problem_type == "binary_classification":
+        return ["LogisticRegression", "RandomForestClassifier"]
+    return ["Ridge", "RandomForestRegressor"]
+
+
+def _selection_metric(metrics: dict[str, Any], *, problem_type: ProblemType) -> tuple[float, str]:
+    if problem_type == "binary_classification":
+        if metrics.get("roc_auc") is not None:
+            return float(metrics["roc_auc"]), "roc_auc"
+        if metrics.get("accuracy") is not None:
+            return float(metrics["accuracy"]), "accuracy"
+        return float("-inf"), "missing_classification_metric"
+    if metrics.get("rmse") is not None:
+        return -float(metrics["rmse"]), "rmse"
+    if metrics.get("mae") is not None:
+        return -float(metrics["mae"]), "mae"
+    return float("-inf"), "missing_regression_metric"
 
 
 def _sklearn_feature_importance(pipeline: Any) -> list[dict[str, Any]]:
@@ -330,15 +356,16 @@ def _sklearn_feature_importance(pipeline: Any) -> list[dict[str, Any]]:
         names = pipeline.named_steps["preprocessor"].get_feature_names_out()
         model = pipeline.named_steps["model"]
         coefs = getattr(model, "coef_", None)
-        if coefs is None:
+        importances = getattr(model, "feature_importances_", None)
+        if coefs is None and importances is None:
             return []
-        values = coefs[0] if getattr(coefs, "ndim", 1) > 1 else coefs
+        values = importances if importances is not None else coefs[0] if getattr(coefs, "ndim", 1) > 1 else coefs
         rows = []
         for raw_name, value in zip(names, values, strict=False):
             name = str(raw_name).replace("num__", "").replace("cat__", "")
             score = _json_float(abs(value))
             direction = _json_float(value)
-            rows.append({"feature": name, "score": score, "direction": direction, "source": "model_coef"})
+            rows.append({"feature": name, "score": score, "direction": direction, "source": "model_importance" if importances is not None else "model_coef"})
         rows.sort(key=lambda row: row["score"] if row["score"] is not None else -1, reverse=True)
         return rows
     except Exception:
@@ -376,31 +403,46 @@ def _run_sklearn_baseline(
         raise ValueError("Binary classification baseline requires both classes")
 
     train_df, valid_df, validation_strategy = _split_frame(df, target=target, problem_type=problem_type)
-    pipeline = _build_sklearn_pipeline(
-        problem_type=problem_type,
-        numeric_features=numeric_features,
-        categorical_features=categorical_features,
-    )
-    pipeline.fit(train_df[features], train_df[target])
-
-    validation: dict[str, Any] = {"validation_strategy": validation_strategy}
-    if not valid_df.empty:
-        y_pred = _predict_sklearn(pipeline, valid_df[features], problem_type=problem_type)
-        if _bounded_probability_target(target, df[target]):
-            y_pred = y_pred.clip(0.0, 1.0)
-        validation.update(
-            {
-                "train_rows": int(len(train_df)),
-                "validation_rows": int(len(valid_df)),
-                **_score_predictions(valid_df[target], y_pred, problem_type=problem_type),
-                "validation_prediction_mean": _json_float(y_pred.mean()),
-            }
+    candidates: list[dict[str, Any]] = []
+    best_name = _candidate_model_names(problem_type)[0]
+    best_score = float("-inf")
+    metric_name = "missing_metric"
+    for candidate_name in _candidate_model_names(problem_type):
+        pipeline = _build_sklearn_pipeline(
+            problem_type=problem_type,
+            numeric_features=numeric_features,
+            categorical_features=categorical_features,
+            model_name=candidate_name,
         )
+        pipeline.fit(train_df[features], train_df[target])
+        candidate_metrics: dict[str, Any] = {"model": candidate_name}
+        if not valid_df.empty:
+            y_pred = _predict_sklearn(pipeline, valid_df[features], problem_type=problem_type)
+            if _bounded_probability_target(target, df[target]):
+                y_pred = y_pred.clip(0.0, 1.0)
+            candidate_metrics.update(_score_predictions(valid_df[target], y_pred, problem_type=problem_type))
+            candidate_metrics["validation_prediction_mean"] = _json_float(y_pred.mean())
+        score, metric_name = _selection_metric(candidate_metrics, problem_type=problem_type)
+        candidate_metrics["selection_score"] = _json_float(score)
+        candidate_metrics["selection_metric"] = metric_name
+        candidates.append(candidate_metrics)
+        if score > best_score:
+            best_score = score
+            best_name = candidate_name
+
+    selected = next((item for item in candidates if item["model"] == best_name), candidates[0])
+    validation: dict[str, Any] = {
+        "validation_strategy": validation_strategy,
+        "train_rows": int(len(train_df)) if not valid_df.empty else None,
+        "validation_rows": int(len(valid_df)),
+        **{key: value for key, value in selected.items() if key not in {"model", "selection_score", "selection_metric"}},
+    }
 
     final_pipeline = _build_sklearn_pipeline(
         problem_type=problem_type,
         numeric_features=numeric_features,
         categorical_features=categorical_features,
+        model_name=best_name,
     )
     final_pipeline.fit(df[features], df[target])
     full_pred = _predict_sklearn(final_pipeline, df[features], problem_type=problem_type)
@@ -416,7 +458,10 @@ def _run_sklearn_baseline(
         "numeric_features": numeric_features,
         "categorical_features": categorical_features,
         "engine": "sklearn_pipeline",
-        "model": "LogisticRegression" if problem_type == "binary_classification" else "Ridge",
+        "model": best_name,
+        "selected_model": best_name,
+        "candidate_models": candidates,
+        "selection_metric": selected.get("selection_metric"),
         "problem_type": problem_type,
         "row_count": int(len(df)),
         "prediction_mean": _json_float(full_pred.mean()),

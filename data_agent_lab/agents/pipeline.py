@@ -19,14 +19,17 @@ from data_agent_lab.catalog.profiler import profile
 from data_agent_lab.reporting.figures import write_standard_figures
 from data_agent_lab.reporting.markdown import render_report
 from data_agent_lab.runtime.artifacts import RunContext
+from data_agent_lab.runtime.reproducibility import write_reproducibility_artifacts
 from data_agent_lab.tools.ml import run_tabular_baseline
 from data_agent_lab.tools.python_sandbox import run_python_sandbox
 from data_agent_lab.tools.sql import execute_sql
 from data_agent_lab.tools.stats import run_linear_regression
 from data_agent_lab.validation.anomaly_checks import build_anomaly_diagnostics, validate_anomaly_diagnostics
 from data_agent_lab.validation.claim_checks import claim_validation, workflow_reexecution_check
+from data_agent_lab.validation.clarification import build_clarification_diagnostics, validate_clarification_diagnostics
 from data_agent_lab.validation.data_checks import validate_dataset, validate_join_loss, validate_plan_to_code, validate_query_result
 from data_agent_lab.validation.evaluator_writer import write_evaluator
+from data_agent_lab.validation.inspectors import build_blind_inspection, validate_blind_inspection
 from data_agent_lab.validation.ml_checks import validate_ml_baseline
 from data_agent_lab.validation.plan_semantics import verify_plan_semantics
 from data_agent_lab.validation.schema_linking import build_schema_linking_diagnostics
@@ -240,6 +243,10 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
         ctx.write_json("plan/plan_semantics.json", checks_to_log(pse_checks))
         state.all_checks.extend(pse_checks)
 
+        clarification = build_clarification_diagnostics(state.question, data_profile, state.plan)
+        ctx.write_json("validation/clarification.json", clarification)
+        state.all_checks.extend(validate_clarification_diagnostics(clarification))
+
         if worst_severity(pse_checks) in {Severity.ERROR, Severity.CRITICAL}:
             state.planning_error = "Plan semantics failed validation"
             revision += 1
@@ -389,9 +396,22 @@ def validation_gate_state(state: PipelineState) -> PipelineState:
 
 
 def inspect_claim_state(state: PipelineState) -> PipelineState:
+    if state.ctx is None:
+        raise RuntimeError("Run context is not initialized")
     state.answer = _format_answer(state.plan, state.result_preview)
     evidence = {"result_preview": state.result_preview, "sql": state.sql}
     state.all_checks.extend(claim_validation(state.answer, evidence))
+    provisional_log = checks_to_log(state.all_checks)
+    inspection = build_blind_inspection(
+        question=state.question,
+        plan=state.plan,
+        sql=state.sql,
+        preview=state.result_preview,
+        answer=state.answer,
+        validation_log=provisional_log,
+    )
+    state.ctx.write_json("validation/blind_inspector.json", inspection)
+    state.all_checks.extend(validate_blind_inspection(inspection))
     _record_node(
         state,
         "inspect_claim",
@@ -424,6 +444,13 @@ def finalize_run_state(state: PipelineState) -> PipelineState:
 
     ctx.write_text("report/report.html", render_html_report(report))
     write_evaluator(ctx.root, state.plan, state.validation_log.get("checks", []))
+    write_reproducibility_artifacts(
+        ctx.root,
+        question=state.question,
+        data_path=state.data_path,
+        planner_mode=state.planner_mode,
+        orchestrator=state.orchestration,
+    )
 
     if state.gate_decision == "blocked":
         state.status = "failed"

@@ -34,6 +34,7 @@ class RunContext:
             "checkpoints",
             "report",
             "evaluator",
+            "reproducibility",
         ):
             (root / sub).mkdir(parents=True, exist_ok=True)
         return cls(run_id=run_id, root=root)
@@ -117,6 +118,10 @@ class RunContext:
             ("feature_importance_csv", "outputs/feature_importance.csv"),
             ("python_sandbox_log", "outputs/python_sandbox_log.json"),
             ("figure_manifest", "outputs/figure_manifest.json"),
+            ("figure_claim_consistency", "outputs/figures/figure_claim_consistency.json"),
+            ("anomaly_plotly", "outputs/figures/anomaly_scores_plotly.html"),
+            ("regression_plotly", "outputs/figures/regression_coefficients_plotly.html"),
+            ("ml_plotly", "outputs/figures/ml_predictions_plotly.html"),
             ("anomaly_diagnostics", "outputs/anomaly_diagnostics.json"),
             ("regression_diagnostics", "outputs/regression_diagnostics.json"),
             ("validation_log", "validation/validation_log.json"),
@@ -126,6 +131,11 @@ class RunContext:
             ("report_html", "report/report.html"),
             ("evaluator_py", "evaluator/test_task.py"),
             ("evaluator_json", "evaluator/evaluator.json"),
+            ("dependency_lock", "reproducibility/dependency_lock.json"),
+            ("docker_metadata", "reproducibility/docker_metadata.json"),
+            ("repro_notebook", "reproducibility/reproduce.ipynb"),
+            ("blind_inspector", "validation/blind_inspector.json"),
+            ("clarification", "validation/clarification.json"),
             ("ledger", "ledger.json"),
             ("meta", "meta.json"),
         ]

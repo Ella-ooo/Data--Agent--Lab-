@@ -1,10 +1,20 @@
 # Data-Agent-Lab Project Design
 
-Version: 1.4
+Version: 1.5
 Date: 2026-07-05
-Status: Core/S4/S5 implemented; Python sandbox, standard figures, Plan DAG/tool policy, schema-linking diagnostics, and Kaggle-style sklearn ML baseline integrated.
+Status: Core/S4/S5 implemented; benchmark dashboard, LLM DAG policy, blind inspector, clarification diagnostics, reproducibility artifacts, Plotly artifacts, and Kaggle-style sklearn candidate loop integrated.
 
 ## Changelog
+
+### 1.5 (2026-07-05)
+
+- Added benchmark dashboard artifacts: `dashboard.json` and `dashboard.html`.
+- Strengthened LLM planning: LLMs only emit structured plans, and DAG tool policy blocks unknown or unauthorized nodes.
+- Added deterministic blind inspector for independent plan/code/result/answer/validation consistency checks.
+- Added clarification diagnostics for ambiguous tasks and assumptions artifacts.
+- Added reproducibility artifacts: `reproduce.ipynb`, `dependency_lock.json`, and `docker_metadata.json`.
+- Added Plotly HTML figure artifacts and figure-claim consistency records.
+- Added sklearn candidate model selection to the Kaggle-style ML baseline.
 
 ### 1.4 (2026-07-05)
 

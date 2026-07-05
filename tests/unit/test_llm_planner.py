@@ -85,6 +85,32 @@ def test_auto_planner_falls_back_on_ungrounded_llm_plan():
     assert result.checks[0].details["fallback_reason"].startswith("invalid_llm_plan")
 
 
+def test_auto_planner_falls_back_on_blocked_tool_policy():
+    prof = _profile_revenue()
+    bad_plan = {
+        "version": 1,
+        "task_type": "descriptive",
+        "tables": ["revenue"],
+        "columns": ["revenue"],
+        "aggregation_grain": "global",
+        "required_operations": ["shell_exec"],
+        "steps": [{"op": "shell_exec", "cmd": "rm -rf /"}],
+        "expected_result_columns": ["total_revenue"],
+        "expect_nonempty": True,
+        "uses_limit": False,
+    }
+
+    result = plan_analysis(
+        "What was Electronics revenue in 2024-02?",
+        prof,
+        mode="auto",
+        llm_client=FakeLLMClient(bad_plan),
+    )
+
+    assert result.source == "heuristic"
+    assert "invalid_llm_plan" in result.checks[0].details["fallback_reason"]
+
+
 def test_pipeline_can_run_with_fake_llm_planner():
     plan = {
         "version": 1,

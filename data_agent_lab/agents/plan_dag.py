@@ -40,3 +40,23 @@ def attach_plan_dag(plan: dict[str, Any]) -> dict[str, Any]:
         "dag": {"nodes": nodes, "edges": edges},
         "tool_policy": policy,
     }
+
+
+def enforce_tool_policy(plan: dict[str, Any]) -> list[dict[str, str]]:
+    """Return blocked DAG nodes that cannot be executed under the local policy."""
+    blocked: list[dict[str, str]] = []
+    nodes = (plan.get("dag") or {}).get("nodes") or []
+    policy = plan.get("tool_policy") or {}
+    for node in nodes:
+        node_id = node.get("id")
+        item = policy.get(node_id, {})
+        if item.get("tool") in {None, "unknown"} or item.get("mode") == "blocked":
+            blocked.append(
+                {
+                    "node_id": str(node_id),
+                    "op": str(node.get("op")),
+                    "tool": str(item.get("tool", "unknown")),
+                    "mode": str(item.get("mode", "blocked")),
+                }
+            )
+    return blocked

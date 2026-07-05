@@ -16,6 +16,7 @@ from data_agent_lab.benchmarks.base import (
     BenchmarkTask,
     TaskRunOutcome,
 )
+from data_agent_lab.benchmarks.dashboard import write_dashboard
 from data_agent_lab.config import DEFAULT_BENCH_OUTPUT_DIR
 
 
@@ -85,6 +86,7 @@ class BenchmarkRunner:
             json.dumps(submission, indent=2, ensure_ascii=False) + "\n",
             encoding="utf-8",
         )
+        write_dashboard(report, run_dir)
         return report_path
 
 

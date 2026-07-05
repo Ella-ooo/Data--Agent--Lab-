@@ -1,6 +1,6 @@
 # Data-Agent-Lab 进度与比赛化路线
 
-日期：2026-07-03
+日期：2026-07-05
 
 ## 1. 当前进度
 
@@ -10,7 +10,7 @@
 | --- | --- | --- |
 | 数据接入 | 已实现 | CSV / SQLite / DuckDB，本地只读 DuckDB 执行 |
 | Profiling | 已实现 | row count、空值率、distinct、numeric stats、文本字段启发式 |
-| Planner | 已实现基础版 | heuristic + 可选 LLM JSON planner；支持 fallback |
+| Planner | 已增强 | heuristic + 可选 LLM JSON planner；LLM plan 受 DAG tool policy 强制约束 |
 | PSE / 验证 | 已实现 | grain、operation completeness、result shape、join loss、claim evidence |
 | SQL 执行 | 已实现 | 只读 SQL、result.csv、错误进入 validation |
 | 多表 join | 已实现基础版 | join-loss、broken-join block、dirty join deterministic normalization |
@@ -18,13 +18,15 @@
 | 异常检测 | 已增强 | rolling baseline、z-score、percent-change、grouped anomaly diagnostics |
 | 回归 | 已实现基础版 | statsmodels OLS、R²、p-value、VIF、样本量与缺失诊断 |
 | 编排 | 已实现 | sync pipeline + 可选 LangGraph graph mode |
-| 复现 | 已实现 | run artifacts、ledger、checkpoints、resume |
-| Benchmark | 已实现 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters |
-| Kaggle ML baseline | 已增强 | sklearn tabular pipeline，自动分类/回归，生成 `submission.csv`、`ml_metrics.json`、`feature_importance.csv` |
+| 复现 | 已增强 | run artifacts、ledger、checkpoints、resume、notebook、dependency lock、Docker metadata |
+| Benchmark | 已增强 | golden / InfiAgent / DataAgentBench / Kaggle-style adapters + dashboard JSON/HTML |
+| Kaggle ML baseline | 已增强 | sklearn 候选模型选优，自动分类/回归，生成 `submission.csv`、metrics、feature importance |
 | Python/pandas sandbox | 已实现基础版 | 限制 import，记录 stdout/stderr/namespace summary |
-| 标准图表 artifacts | 已实现基础版 | anomaly / regression / ML baseline 自动写 `outputs/figures/` |
-| Plan DAG + tool policy | 已实现基础版 | flat steps 自动转换 DAG，并校验每个节点的工具策略 |
+| 标准图表 artifacts | 已增强 | matplotlib + Plotly HTML，图表与 textual claim 一致性记录 |
+| Plan DAG + tool policy | 已增强 | flat steps 自动转换 DAG，并阻断 LLM 未授权/未知工具节点 |
 | Schema linking diagnostics | 已增强 | 列名/类型/PK + exact value overlap + normalized value overlap 候选排序 |
+| Blind inspector | 已实现基础版 | 独立检查 plan/code/result/answer/validation 的一致性 |
+| Clarification diagnostics | 已实现基础版 | 对模糊问题生成澄清提示和 assumption ledger artifact |
 | UI demo | 已增强 | Streamlit 科技感控制台、tabs、validation、artifact 展示 |
 
 当前验证：
@@ -39,12 +41,12 @@
 
 | 优先级 | 缺口 | 为什么重要 | 建议实现 |
 | --- | --- | --- | --- |
-| P0 | Planner 仍偏启发式 | 比赛题变化大，纯规则覆盖有限 | 已加 Plan DAG + tool policy；下一步让 LLM 只产 DAG 并由 policy 路由工具 |
-| P0 | Python/pandas 执行 sandbox 仍偏轻量 | Kaggle/ML 任务常需要更复杂特征工程 | 已加 restricted sandbox；下一步加资源限制、文件白名单和 notebook export |
-| P0 | 图表生成还需要更强表达 | demo 和分析报告需要图表证据 | 已加 matplotlib artifacts；下一步加 Plotly 交互图与图表选择策略 |
+| P0 | 外部 benchmark 真跑分仍需补齐 | 论文需要外部数据集实证 | 已有 DAB/InfiAgent adapters 和 dashboard；下一步 clone/整理可用子集并跑完整报告 |
+| P0 | Python/pandas 执行 sandbox 仍偏轻量 | Kaggle/ML 任务常需要更复杂特征工程 | 已加 restricted sandbox 与 notebook export；下一步加资源限制、文件白名单 |
+| P0 | 图表生成还需要更强表达 | demo 和分析报告需要图表证据 | 已加 Plotly artifact 与一致性记录；下一步加图表选择策略和 UI 图表浏览 |
 | P1 | 多表 schema linking 仍需增强 | DAB 强调多数据库、表选择、脏 join key | 已加 value overlap 与 normalized overlap；下一步加 LLM schema linker、跨库采样预算和大表近似匹配 |
-| P1 | 交互式澄清缺失 | IDA 类任务需要多轮约束补充 | 加 clarification node 和 question budget |
-| P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已接 sklearn tabular baseline；下一步接 LightGBM、真实 Kaggle API、leaderboard-style scoring |
+| P1 | 交互式澄清仍未进入人机回路 | IDA 类任务需要多轮约束补充 | 已产出 clarification artifact；下一步接 Streamlit/CLI interrupt |
+| P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已接 sklearn 候选模型选优；下一步接 LightGBM/CatBoost、真实 Kaggle API、leaderboard-style scoring |
 | P1 | 统计方法覆盖有限 | 目前只有 OLS 与基础 anomaly | 加 A/B test、cohort、forecast、classification baseline |
 | P2 | UI 还不是完整产品 | 目前是 demo console，不是团队协作平台 | 加 run gallery、benchmark dashboard、case cards |
 
@@ -52,9 +54,9 @@
 
 | 研究/Benchmark | 暴露痛点 | 对 Data-Agent-Lab 的优化 |
 | --- | --- | --- |
-| DataAgentBench | 复杂任务里 FM2 计划错误与 FM4 实现错误占主导；多库、脏 join key、非结构化文本很难 | 保持 PSE + workflow re-execution；下一步做 blind re-execution inspector 与 schema linker |
+| DataAgentBench | 复杂任务里 FM2 计划错误与 FM4 实现错误占主导；多库、脏 join key、非结构化文本很难 | 保持 PSE + workflow re-execution；已加 blind inspector 与 value-overlap schema linker |
 | AIRepr | 可复现性和准确率强相关，单次生成不可靠 | 继续强化 artifact-first；让 evaluator、代码、数据 fingerprint 都参与评分 |
-| IDA-Bench / ConDABench | 多轮分析需要澄清、约束追踪、交互式修正 | 加 clarification node、assumption ledger、用户确认分支 |
+| IDA-Bench / ConDABench | 多轮分析需要澄清、约束追踪、交互式修正 | 已加 clarification diagnostics；下一步接用户确认分支 |
 | Data Interpreter | 分层 task/action graph 能显著提升复杂数据任务 | 将 plan 从 flat steps 升级为 DAG，并记录每个 action 的输入/输出 contract |
 | MLE-bench | Kaggle-style ML 工程需要训练、验证、submission、metric loop | `examples/kaggle/` 作为离线场；后续接 MLE-bench lite 和 Kaggle API |
 
@@ -79,13 +81,13 @@
 
 2. **Model comparison harness**
    - 同一 task 可用 heuristic、OpenAI planner、其他模型 planner。
-   - 统一输出 pass rate、latency、revision count、validation failures。
+   - 统一输出 pass rate、latency、revision count、validation failures、dashboard HTML。
 
 3. **ML task loop**
-   - 训练 sklearn baseline model。
+   - 训练 sklearn candidate baseline model。
    - 自动生成 validation split。
    - 输出 `submission.csv`、metric.json、feature importance。
-   - 后续增加 LightGBM/AutoML 候选、metric-driven retry 与 Kaggle API 提交。
+   - 后续增加 LightGBM/CatBoost/AutoML 候选、metric-driven retry 与 Kaggle API 提交。
 
 4. **Demo story**
    - Streamlit 首页展示：question -> plan -> SQL/Python -> diagnostics -> benchmark result。

@@ -1,10 +1,20 @@
 # Data-Agent-Lab 项目设计
 
-版本：1.4
+版本：1.5
 日期：2026-07-05
-状态：Core/S4/S5 已实现；Python sandbox、标准图表、Plan DAG/tool policy、schema linking diagnostics、Kaggle-style sklearn ML baseline 均已接入。
+状态：Core/S4/S5 已实现；benchmark dashboard、LLM DAG policy、blind inspector、clarification diagnostics、reproducibility artifacts、Plotly artifacts、Kaggle-style sklearn candidate loop 均已接入。
 
 ## 版本变更
+
+### 1.5（2026-07-05）
+
+- 新增 benchmark dashboard artifacts：`dashboard.json` 与 `dashboard.html`。
+- 强化 LLM Planner：LLM 只产结构化 plan，DAG tool policy 会阻断未知/未授权工具节点。
+- 新增 deterministic blind inspector，独立检查 plan/code/result/answer/validation 一致性。
+- 新增 clarification diagnostics，为模糊任务生成澄清提示与 assumptions artifact。
+- 新增 reproducibility artifacts：`reproduce.ipynb`、`dependency_lock.json`、`docker_metadata.json`。
+- 图表 artifacts 增加 Plotly HTML 与 figure-claim consistency 记录。
+- Kaggle-style ML baseline 增加 sklearn candidate model selection。
 
 ### 1.4（2026-07-05）
 
