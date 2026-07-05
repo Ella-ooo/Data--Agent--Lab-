@@ -15,6 +15,29 @@ def test_response_text_reads_chat_completion_shape():
     assert _response_text(response) == '{"ok": true}'
 
 
+def test_response_text_reads_list_content_parts():
+    response = SimpleNamespace(
+        choices=[
+            SimpleNamespace(
+                message=SimpleNamespace(
+                    content=[
+                        {"type": "text", "text": '{"ok":'},
+                        {"type": "text", "text": " true}"},
+                    ]
+                )
+            )
+        ]
+    )
+
+    assert _response_text(response) == '{"ok":\n true}'
+
+
+def test_response_text_reads_choice_text_fallback():
+    response = {"choices": [{"text": '{"fallback": true}'}]}
+
+    assert _response_text(response) == '{"fallback": true}'
+
+
 def test_openai_compatible_chat_mode_uses_base_url(monkeypatch):
     captured = {}
 
