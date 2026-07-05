@@ -119,6 +119,7 @@ docs/               # 设计文档 | design docs
 - [PROJECT_DESIGN.zh-CN.md](docs/PROJECT_DESIGN.zh-CN.md) — 项目设计（中文）
 - [EVALUATION_STRATEGY.md](docs/EVALUATION_STRATEGY.md) — 评测与 benchmark 策略
 - [PROGRESS_AND_COMPETITION_PLAN.zh-CN.md](docs/PROGRESS_AND_COMPETITION_PLAN.zh-CN.md) — 进度、缺口与比赛化路线
+- [CLIENT_RESEARCH_PUBLICATION_REPORT.zh-CN.md](docs/CLIENT_RESEARCH_PUBLICATION_REPORT.zh-CN.md) — 客户介绍、研究创新与投稿评估报告
 
 ---
 
