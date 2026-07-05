@@ -1,10 +1,16 @@
 # Data-Agent-Lab Project Design
 
-Version: 1.3
-Date: 2026-07-03
+Version: 1.4
+Date: 2026-07-05
 Status: Core/S4/S5 implemented; Python sandbox, standard figures, Plan DAG/tool policy, schema-linking diagnostics, and Kaggle-style sklearn ML baseline integrated.
 
 ## Changelog
+
+### 1.4 (2026-07-05)
+
+- Upgraded schema-linking diagnostics from name/type/PK ranking to sampled value-overlap ranking.
+- Added `exact_overlap`, `normalized_overlap`, sampled distinct counts, and candidate `reasons`.
+- Added normalized value-overlap evidence for dirty join keys in `catalog/schema_linking.json`.
 
 ### 1.3 (2026-07-03)
 

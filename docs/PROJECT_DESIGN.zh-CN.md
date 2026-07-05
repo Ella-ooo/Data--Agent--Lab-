@@ -1,10 +1,16 @@
 # Data-Agent-Lab 项目设计
 
-版本：1.3
-日期：2026-07-03
+版本：1.4
+日期：2026-07-05
 状态：Core/S4/S5 已实现；Python sandbox、标准图表、Plan DAG/tool policy、schema linking diagnostics、Kaggle-style sklearn ML baseline 均已接入。
 
 ## 版本变更
+
+### 1.4（2026-07-05）
+
+- Schema linking diagnostics 从列名/类型/PK 候选排序升级为采样值重叠排序。
+- 输出 `exact_overlap`、`normalized_overlap`、采样 distinct 数、候选理由 `reasons`。
+- 对 dirty join key 增加归一化值重叠证据，写入 `catalog/schema_linking.json`。
 
 ### 1.3（2026-07-03）
 

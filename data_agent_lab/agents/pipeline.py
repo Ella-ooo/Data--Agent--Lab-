@@ -191,7 +191,7 @@ def profile_run_state(state: PipelineState) -> PipelineState:
     data_profile = profile(conn, catalog)
     state.ctx.write_json("catalog/catalog.json", catalog.to_dict())
     state.ctx.write_json("catalog/profile.json", data_profile.to_dict())
-    state.ctx.write_json("catalog/schema_linking.json", build_schema_linking_diagnostics(data_profile))
+    state.ctx.write_json("catalog/schema_linking.json", build_schema_linking_diagnostics(data_profile, conn))
     state.ctx.append_ledger({"event": "profiled", "fingerprint": catalog.fingerprint})
 
     state.conn = conn

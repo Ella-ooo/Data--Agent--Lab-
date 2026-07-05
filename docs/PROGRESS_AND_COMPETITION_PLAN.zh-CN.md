@@ -24,7 +24,7 @@
 | Python/pandas sandbox | 已实现基础版 | 限制 import，记录 stdout/stderr/namespace summary |
 | 标准图表 artifacts | 已实现基础版 | anomaly / regression / ML baseline 自动写 `outputs/figures/` |
 | Plan DAG + tool policy | 已实现基础版 | flat steps 自动转换 DAG，并校验每个节点的工具策略 |
-| Schema linking diagnostics | 已实现基础版 | 多表候选 join key ranking 写入 `catalog/schema_linking.json` |
+| Schema linking diagnostics | 已增强 | 列名/类型/PK + exact value overlap + normalized value overlap 候选排序 |
 | UI demo | 已增强 | Streamlit 科技感控制台、tabs、validation、artifact 展示 |
 
 当前验证：
@@ -42,7 +42,7 @@
 | P0 | Planner 仍偏启发式 | 比赛题变化大，纯规则覆盖有限 | 已加 Plan DAG + tool policy；下一步让 LLM 只产 DAG 并由 policy 路由工具 |
 | P0 | Python/pandas 执行 sandbox 仍偏轻量 | Kaggle/ML 任务常需要更复杂特征工程 | 已加 restricted sandbox；下一步加资源限制、文件白名单和 notebook export |
 | P0 | 图表生成还需要更强表达 | demo 和分析报告需要图表证据 | 已加 matplotlib artifacts；下一步加 Plotly 交互图与图表选择策略 |
-| P1 | 多表 schema linking 仍需增强 | DAB 强调多数据库、表选择、脏 join key | 已加 join candidate ranking；下一步加 value overlap、sample matching、LLM schema linker |
+| P1 | 多表 schema linking 仍需增强 | DAB 强调多数据库、表选择、脏 join key | 已加 value overlap 与 normalized overlap；下一步加 LLM schema linker、跨库采样预算和大表近似匹配 |
 | P1 | 交互式澄清缺失 | IDA 类任务需要多轮约束补充 | 加 clarification node 和 question budget |
 | P1 | Kaggle/MLE 训练还不是高分模型 | 参加比赛需要 metric loop | 已接 sklearn tabular baseline；下一步接 LightGBM、真实 Kaggle API、leaderboard-style scoring |
 | P1 | 统计方法覆盖有限 | 目前只有 OLS 与基础 anomaly | 加 A/B test、cohort、forecast、classification baseline |
