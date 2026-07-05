@@ -17,6 +17,7 @@ from data_agent_lab.benchmarks.runner import BenchmarkRunner, format_report_summ
 from data_agent_lab.benchmarks.stubs import failing_agent, stub_agent
 from data_agent_lab.catalog.ingestion import ingest
 from data_agent_lab.catalog.profiler import profile
+from data_agent_lab.config import load_env_files, normalize_llm_base_urls
 from data_agent_lab.runtime.checkpoints import load_run_summary
 
 
@@ -140,6 +141,8 @@ def _agent_fn(name: str):
 
 
 def main(argv: list[str] | None = None) -> int:
+    load_env_files()
+    normalize_llm_base_urls()
     parser = _build_parser()
     args = parser.parse_args(argv)
 

@@ -83,10 +83,13 @@ export DAL_LLM_MODEL="your-model-name"
 export DAL_LLM_API_MODE="chat"
 dal analyze --planner auto -q "What was Electronics revenue in 2024-02?" --data tests/golden/csv_revenue_agg/data
 
-# OpenRouter ICU 示例：控制台网页是 openrouter.icu / rehdasu.cn，API base 需要带 /v1
-export OPENAI_BASE_URL="https://openrouter.icu/v1"  # or: https://rehdasu.cn/v1
-export DAL_LLM_MODEL="gpt-5.4-mini"
-export DAL_LLM_API_MODE="chat"
+# 更省心：复制 .env.example 为 .env，填入自己的 key；CLI 会自动读取
+cp .env.example .env
+
+# OpenRouter ICU 示例：控制台网页是 openrouter.icu / rehdasu.cn，API base 会自动补 /v1
+# OPENAI_BASE_URL="https://openrouter.icu/v1"
+# DAL_LLM_MODEL="gpt-5.4-mini"
+# DAL_LLM_API_MODE="chat"
 
 # 可选 LangGraph 编排，会写入 orchestration/trace.json | Optional graph mode
 dal analyze --orchestrator graph -q "What was Electronics revenue in 2024-02?" --data examples/csv_revenue/data

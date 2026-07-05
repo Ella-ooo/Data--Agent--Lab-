@@ -12,6 +12,8 @@ runs/*/
 !.gitkeep
 output/
 .DS_Store
+.env
+.env.local
 .venv/
 venv/
 third_party/
