@@ -205,6 +205,18 @@ def validation_summary(validation_log: dict[str, Any]) -> dict[str, Any]:
     }
 
 
+def clarification_summary(clarification: dict[str, Any]) -> dict[str, Any]:
+    prompts = clarification.get("prompts", [])
+    assumptions = clarification.get("assumptions", [])
+    return {
+        "needs_clarification": bool(clarification.get("needs_clarification")),
+        "prompt_count": len(prompts),
+        "assumption_count": len(assumptions),
+        "prompts": prompts,
+        "assumptions": assumptions,
+    }
+
+
 def save_uploaded_csvs(uploaded_files: list[Any], base_dir: Path = RUNS_DIR) -> Path:
     upload_dir = base_dir / "streamlit_uploads"
     upload_dir.mkdir(parents=True, exist_ok=True)
@@ -250,14 +262,15 @@ def render_shell() -> None:
 
 def render_artifacts(result: AnalyzeResult) -> None:
     validation_path = result.run_root / "validation" / "validation_log.json"
+    clarification_path = result.run_root / "validation" / "clarification.json"
     report_path = result.run_root / "report" / "report.md"
     sql_path = result.run_root / "code" / "queries.sql"
     result_csv = result.run_root / "outputs" / "result.csv"
     anomaly_diagnostics_path = result.run_root / "outputs" / "anomaly_diagnostics.json"
     artifact_manifest_path = result.run_root / "artifact_manifest.json"
 
-    tab_result, tab_validation, tab_code, tab_report, tab_artifacts = st.tabs(
-        ["Result", "Validation", "Code", "Report", "Artifacts"]
+    tab_result, tab_validation, tab_clarification, tab_code, tab_report, tab_artifacts = st.tabs(
+        ["Result", "Validation", "Clarification", "Code", "Report", "Artifacts"]
     )
 
     with tab_result:
@@ -279,6 +292,26 @@ def render_artifacts(result: AnalyzeResult) -> None:
             cols[3].metric("Warnings", summary["warnings"])
             cols[4].metric("Critical", summary["critical"])
             st.json(validation_log)
+
+    with tab_clarification:
+        clarification = load_json(clarification_path)
+        if clarification:
+            summary = clarification_summary(clarification)
+            cols = st.columns(3)
+            cols[0].metric("Needs", str(summary["needs_clarification"]))
+            cols[1].metric("Prompts", summary["prompt_count"])
+            cols[2].metric("Assumptions", summary["assumption_count"])
+            if summary["prompts"]:
+                for prompt in summary["prompts"]:
+                    st.markdown(f"**{prompt.get('id')}**")
+                    st.write(prompt.get("question"))
+                    st.caption(prompt.get("reason"))
+            if summary["assumptions"]:
+                st.markdown("**Assumptions**")
+                for assumption in summary["assumptions"]:
+                    st.caption(assumption)
+        else:
+            st.caption("No clarification artifact was generated.")
 
     with tab_code:
         if sql_path.exists():

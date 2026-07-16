@@ -116,6 +116,7 @@ class PipelineState:
     result_preview: list[dict] = field(default_factory=list)
     exec_error: str | None = None
     planning_error: str | None = None
+    clarification: dict[str, Any] = field(default_factory=dict)
     started: float = 0.0
     answer: str = ""
     status: str = ""
@@ -244,6 +245,7 @@ def plan_and_execute_state(state: PipelineState) -> PipelineState:
         state.all_checks.extend(pse_checks)
 
         clarification = build_clarification_diagnostics(state.question, data_profile, state.plan)
+        state.clarification = clarification
         ctx.write_json("validation/clarification.json", clarification)
         state.all_checks.extend(validate_clarification_diagnostics(clarification))
 
@@ -438,6 +440,7 @@ def finalize_run_state(state: PipelineState) -> PipelineState:
         validation_log=state.validation_log,
         preview=state.result_preview,
         caveats=caveats,
+        clarification=state.clarification,
     )
     ctx.write_text("report/report.md", report)
     from data_agent_lab.reporting.html import render_html_report

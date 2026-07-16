@@ -176,6 +176,12 @@ def main(argv: list[str] | None = None) -> int:
         manifest = result.run_root / "artifact_manifest.json"
         if manifest.exists():
             print(f"Artifact manifest: {manifest}")
+        clarification = result.run_root / "validation" / "clarification.json"
+        if clarification.exists():
+            payload = json.loads(clarification.read_text(encoding="utf-8"))
+            prompts = payload.get("prompts", [])
+            if prompts:
+                print(f"Clarification: {len(prompts)} prompt(s) available")
         return 0 if result.status == "completed" else 2
 
     if args.command == "run" and args.run_command == "inspect":

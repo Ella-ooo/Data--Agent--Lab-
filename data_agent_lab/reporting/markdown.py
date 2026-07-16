@@ -14,6 +14,7 @@ def render_report(
     validation_log: dict[str, Any],
     preview: list[dict],
     caveats: list[str],
+    clarification: dict[str, Any] | None = None,
 ) -> str:
     lines = [
         "# Data-Agent-Lab Report",
@@ -78,6 +79,30 @@ def render_report(
     for check in validation_log.get("checks", []):
         status = "pass" if check.get("passed") else "FAIL"
         lines.append(f"- [{status}] {check.get('name')}: {check.get('message')}")
+
+    if clarification:
+        prompts = clarification.get("prompts", [])
+        assumptions = clarification.get("assumptions", [])
+        lines.extend(
+            [
+                "",
+                "## Clarification",
+                f"- Needs clarification: `{clarification.get('needs_clarification')}`",
+                f"- Prompt count: `{len(prompts)}`",
+            ]
+        )
+        if prompts:
+            for prompt in prompts:
+                lines.extend(
+                    [
+                        f"- `{prompt.get('id')}`: {prompt.get('question')}",
+                        f"  - Reason: {prompt.get('reason')}",
+                    ]
+                )
+        if assumptions:
+            lines.append("- Assumptions:")
+            for assumption in assumptions:
+                lines.append(f"  - {assumption}")
 
     if caveats:
         lines.extend(["", "## Caveats"])

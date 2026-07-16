@@ -1,4 +1,4 @@
-from data_agent_lab.ui.streamlit_app import APP_CSS, EXAMPLE_DATASETS, EXAMPLE_QUESTIONS, save_uploaded_csvs, validation_summary
+from data_agent_lab.ui.streamlit_app import APP_CSS, EXAMPLE_DATASETS, EXAMPLE_QUESTIONS, clarification_summary, save_uploaded_csvs, validation_summary
 
 
 class Upload:
@@ -27,6 +27,24 @@ def test_validation_summary_counts_failed_checks():
     assert summary["failed_checks"] == 2
     assert summary["warnings"] == 1
     assert summary["critical"] == 1
+
+
+def test_clarification_summary_counts_prompts():
+    summary = clarification_summary(
+        {
+            "needs_clarification": True,
+            "prompts": [
+                {"id": "missing_time_column", "question": "Which column?", "reason": "No time column"},
+                {"id": "missing_ml_target", "question": "Which target?", "reason": "No target"},
+            ],
+            "assumptions": ["Using profiled schema."],
+        }
+    )
+
+    assert summary["needs_clarification"] is True
+    assert summary["prompt_count"] == 2
+    assert summary["assumption_count"] == 1
+    assert summary["prompts"][0]["id"] == "missing_time_column"
 
 
 def test_save_uploaded_csvs_writes_files(tmp_path):
